@@ -7,6 +7,7 @@
 
 ## Bug fixes
 * Robustly check that all required inputs (column, param, and value) are supplied to prevent unhelpful errors during table printing (#660).
+* The same spanning label can now appear under several parent spanners (e.g. a "95 % CI" spanner under each treatment). Previously these were merged into one spanner, which reordered the columns and duplicated the parent spanners. Footnotes on a repeated spanning label are attached to every spanner with that label.
   
 # tfrmt 0.4.0
 

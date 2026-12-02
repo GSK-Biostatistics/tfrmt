@@ -470,19 +470,7 @@ format_gt_column_labels <- function(gt_table, .data) {
 
         lowest_lvl <- work_df %>% dplyr::filter(.data$name == max(.data$name))
 
-        spans_to_apply <- work_df %>%
-            dplyr::filter(.data$name != max(.data$name)) %>%
-            dplyr::arrange(
-                dplyr::desc(.data$name)
-            ) %>%
-            dplyr::group_by(.data$value) %>%
-            tidyr::nest(set = "cols") %>%
-            dplyr::mutate(
-                set = purrr::map(.data$set, ~ dplyr::pull(., .data$cols))
-            ) %>%
-            dplyr::filter(
-                .data$value != "NA"
-            )
+        spans_to_apply <- spanner_runs(names(.data))
 
         for (i in seq_len(nrow(spans_to_apply))) {
             # convert column spanning labels to markdown format
@@ -491,7 +479,9 @@ format_gt_column_labels <- function(gt_table, .data) {
                     gt::md(spans_to_apply$value[i]),
                     columns = tidyselect::all_of(
                         spans_to_apply$set[[i]]
-                    )
+                    ),
+                    id = spans_to_apply$id[i],
+                    gather = FALSE
                 )
         }
 
@@ -594,4 +584,79 @@ md_wrap <- function(x) {
         return(x)
     }
     gt::md(x)
+}
+
+#' Find the spanners to apply to the column labels
+#'
+#' A spanner covers a contiguous run of columns that share the same spanning
+#' label at that level and the same labels at every level above it. The same
+#' label can therefore appear as several spanners (e.g. a "95 % CI" spanner under
+#' each treatment group). The first spanner with a given label uses the label as
+#' its id; repeats get a numbered suffix (see `spanner_ids_for_label()`).
+#'
+#' @param col_names column names of the data, with spanning levels separated by
+#'   `.tlang_delim`
+#'
+#' @return tibble with one row per spanner, deepest level first: `value`
+#'   (label), `set` (columns covered) and `id`
+#' @noRd
+spanner_runs <- function(col_names) {
+    is_spanning <- stringr::str_detect(col_names, .tlang_delim)
+    split_names <- stringr::str_split(
+        col_names[is_spanning],
+        .tlang_delim,
+        simplify = TRUE
+    )
+    n_lvls <- ncol(split_names)
+    if (n_lvls < 2) {
+        return(tibble::tibble(value = character(), set = list(), id = character()))
+    }
+
+    runs <- purrr::map(rev(seq_len(n_lvls - 1)), function(lvl) {
+        # label path down to this level; non-spanning columns break up runs
+        path <- rep(NA_character_, length(col_names))
+        path[is_spanning] <- apply(
+            split_names[, seq_len(lvl), drop = FALSE],
+            1,
+            paste,
+            collapse = .tlang_delim
+        )
+        path[!is_spanning] <- paste0(".nospan_", which(!is_spanning))
+        label <- rep(NA_character_, length(col_names))
+        label[is_spanning] <- split_names[, lvl]
+
+        run_id <- cumsum(c(TRUE, path[-1] != path[-length(path)]))
+        tibble::tibble(cols = col_names, value = label, run = run_id) %>%
+            dplyr::filter(!is.na(.data$value), .data$value != "NA") %>%
+            dplyr::summarise(
+                set = list(.data$cols),
+                .by = c("run", "value")
+            ) %>%
+            dplyr::select(-"run")
+    }) %>%
+        dplyr::bind_rows()
+
+    runs %>%
+        dplyr::mutate(
+            id = dplyr::if_else(
+                dplyr::row_number() == 1,
+                .data$value,
+                paste0(.data$value, .spanner_id_sep, dplyr::row_number())
+            ),
+            .by = "value"
+        )
+}
+
+.spanner_id_sep <- "___tfrmt_spanner___"
+
+#' Get the ids of all spanners with a given label
+#'
+#' @noRd
+spanner_ids_for_label <- function(gt_table, label) {
+    ids <- gt_table[["_spanners"]]$spanner_id
+    base_ids <- stringr::str_remove(
+        ids,
+        paste0(.spanner_id_sep, "[0-9]+$")
+    )
+    ids[base_ids %in% label]
 }

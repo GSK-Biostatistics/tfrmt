@@ -84,7 +84,9 @@ apply_cells_column_spanners <- function(gt, loc) {
         gt <- gt %>%
             gt::tab_footnote(
                 footnote = loc$note,
-                locations = gt::cells_column_spanners(spanners = loc$col)
+                locations = gt::cells_column_spanners(
+                    spanners = spanner_ids_for_label(gt, loc$col)
+                )
             )
     }
     gt

@@ -547,3 +547,45 @@ test_that("Check footnote order option works as expected", {
     current_order_opt <- gt_out[["_options"]][["value"]][[1]]
     expect_identical(current_order_opt, "marks_last")
 })
+
+test_that("footnotes on a repeated spanner label attach to every spanner", {
+    d <- .tlang_delim
+    gt_start <- tibble::tibble(
+        lbl = "Test 1",
+        !!paste("Group 1", "95 % CI", "LL", sep = d) := "1",
+        !!paste("Group 1", "95 % CI", "UL", sep = d) := "2",
+        !!paste("Group 2", "95 % CI", "LL", sep = d) := "3",
+        !!paste("Group 2", "95 % CI", "UL", sep = d) := "4"
+    ) %>%
+        gt::gt(rowname_col = "lbl") %>%
+        format_gt_column_labels(.data = .[["_data"]])
+
+    sample_tfrmt <- tfrmt(
+        label = lbl,
+        column = c(grp, ci, stat),
+        param = param,
+        value = value,
+        footnote_plan = footnote_plan(
+            footnote_structure(
+                "Wald confidence interval",
+                column_val = list(ci = "95 % CI")
+            )
+        )
+    )
+
+    gt_out <- apply_footnote_plan(
+        gt_start,
+        sample_tfrmt,
+        list(list(
+            col = "95 % CI",
+            spanning = TRUE,
+            note = "Wald confidence interval"
+        ))
+    )
+
+    footnote_ids <- gt_out$`_footnotes`$grpname
+    expect_identical(
+        sort(footnote_ids),
+        sort(c("95 % CI", paste0("95 % CI", .spanner_id_sep, "2")))
+    )
+})
