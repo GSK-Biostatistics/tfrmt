@@ -1487,3 +1487,38 @@ test_that("Page plan with max_rows edge cases: spanning and too-small max_rows",
         result
     })
 })
+
+test_that("apply_page_plan() max_rows counts indented groups for column location", {
+    # nolint start: commas_linter
+    df <- tibble::tribble(
+        ~grp1 , ~grp2 , ~lbl  , ~ord , ~trt , ~param , ~value ,
+        "A"   , "a"   , "a_1" , 1    , "x"  , "n"    , 1      ,
+        "A"   , "a"   , "a_2" , 2    , "x"  , "n"    , 2      ,
+        "A"   , "b"   , "b_1" , 3    , "x"  , "n"    , 3
+    )
+    # nolint end
+
+    spec <- tfrmt(
+        group = c(grp1, grp2),
+        label = lbl,
+        column = trt,
+        param = param,
+        value = value,
+        sorting_cols = ord,
+        col_plan = col_plan(-ord),
+        body_plan = body_plan(
+            frmt_structure(".default", ".default", frmt("x"))
+        ),
+        row_grp_plan = row_grp_plan(
+            label_loc = element_row_grp_loc("column", column_grps = "grp1")
+        ),
+        page_plan = page_plan(max_rows = 3)
+    )
+    out <- apply_tfrmt(df, spec, mock = FALSE)
+
+    # each page holds max_rows rows including the inserted grp2 header rows
+    expect_length(out, 2)
+    expect_identical(out[[1]]$lbl, c("a", "  a_1", "  a_2"))
+    expect_identical(out[[2]]$lbl, c("b", "  b_1"))
+    expect_identical(names(out[[1]]), c("grp1", "lbl", "x", "..tfrmt_row_grp_lbl"))
+})

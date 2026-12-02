@@ -1574,3 +1574,106 @@ test_that("Check apply_row_grp_lbl - expect error when NA in label column", {
         )
     )
 })
+
+test_that("column location can fold some groups into the label column", {
+    # nolint start: commas_linter
+    df <- tibble::tribble(
+        ~grp1 , ~grp2 , ~lbl  , ~ord , ~trt , ~param , ~value ,
+        "A"   , "a"   , "a"   , 1    , "x"  , "n"    , 1      ,
+        "A"   , "a"   , "a_1" , 2    , "x"  , "n"    , 2      ,
+        "A"   , "b"   , "b_1" , 3    , "x"  , "n"    , 3      ,
+        "B"   , "c"   , "c"   , 4    , "x"  , "n"    , 4      ,
+        "B"   , "c"   , "c_1" , 5    , "x"  , "n"    , 5
+    )
+    # nolint end
+
+    mk_tfrmt <- function(label_loc) {
+        tfrmt(
+            group = c(grp1, grp2),
+            label = lbl,
+            column = trt,
+            param = param,
+            value = value,
+            sorting_cols = ord,
+            col_plan = col_plan(-ord),
+            body_plan = body_plan(
+                frmt_structure(".default", ".default", frmt("x"))
+            ),
+            row_grp_plan = row_grp_plan(label_loc = label_loc)
+        )
+    }
+
+    # nolint start: commas_linter
+    expected <- tibble::tribble(
+        ~grp1 , ~lbl    , ~x  , ~..tfrmt_row_grp_lbl ,
+        "A"   , "a"     , "1" , FALSE                ,
+        "A"   , "  a_1" , "2" , FALSE                ,
+        "A"   , "b"     , NA  , TRUE                 ,
+        "A"   , "  b_1" , "3" , FALSE                ,
+        "B"   , "c"     , "4" , FALSE                ,
+        "B"   , "  c_1" , "5" , FALSE
+    )
+    # nolint end
+
+    # supplying either argument, or both, gives the same result
+    label_locs <- list(
+        element_row_grp_loc("column", column_grps = "grp1"),
+        element_row_grp_loc("column", indented_grps = "grp2"),
+        element_row_grp_loc(
+            "column",
+            column_grps = "grp1",
+            indented_grps = "grp2"
+        )
+    )
+    for (label_loc in label_locs) {
+        out <- apply_tfrmt(df, mk_tfrmt(label_loc), mock = FALSE)
+        expect_equal(
+            dplyr::ungroup(out),
+            expected,
+            ignore_attr = TRUE
+        )
+    }
+
+    # default "column" keeps every group in its own column
+    out <- apply_tfrmt(
+        df,
+        mk_tfrmt(element_row_grp_loc("column")),
+        mock = FALSE
+    )
+    expect_identical(names(out), c("grp1", "grp2", "lbl", "x"))
+    expect_false(any(startsWith(out$lbl, " ")))
+})
+
+test_that("column location with indented groups renders a two-column stub in gt", {
+    # nolint start: commas_linter
+    df <- tibble::tribble(
+        ~grp1 , ~grp2 , ~lbl  , ~trt , ~param , ~value ,
+        "A"   , "a"   , "a"   , "x"  , "n"    , 1      ,
+        "A"   , "a"   , "a_1" , "x"  , "n"    , 2
+    )
+    # nolint end
+
+    gt_out <- tfrmt(
+        group = c(grp1, grp2),
+        label = lbl,
+        column = trt,
+        param = param,
+        value = value,
+        body_plan = body_plan(
+            frmt_structure(".default", ".default", frmt("x"))
+        ),
+        row_grp_plan = row_grp_plan(
+            label_loc = element_row_grp_loc("column", column_grps = "grp1")
+        ),
+        col_plan = col_plan(Group = grp1, Label = lbl, everything())
+    ) %>%
+        print_to_gt(df)
+
+    boxhead <- gt_out[["_boxhead"]]
+    expect_identical(boxhead$var[boxhead$type == "stub"], c("grp1", "lbl"))
+    expect_false("grp2" %in% boxhead$var)
+    expect_identical(
+        as.character(unlist(gt_out[["_stubhead"]]$label)),
+        c("Group", "Label")
+    )
+})

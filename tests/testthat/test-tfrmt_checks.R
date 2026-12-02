@@ -275,3 +275,78 @@ test_that("Error message for invalid col_style_structure includes group details"
         "Invalid col_style_structure in row_grp_plan"
     )
 })
+
+test_that("element_row_grp_loc() validates column_grps/indented_grps", {
+    expect_error(
+        element_row_grp_loc("indented", column_grps = "grp1"),
+        "can only be used when `location = \"column\"`",
+        fixed = TRUE
+    )
+    expect_error(
+        element_row_grp_loc(
+            "column",
+            column_grps = "grp1",
+            indented_grps = "grp1"
+        ),
+        "cannot be in both"
+    )
+    expect_error(
+        element_row_grp_loc("column", indented_grps = 2),
+        "must be a character vector"
+    )
+
+    mk_tfrmt <- function(label_loc, ...) {
+        tfrmt(
+            group = c(grp1, grp2, grp3),
+            label = lbl,
+            row_grp_plan = row_grp_plan(label_loc = label_loc),
+            ...
+        )
+    }
+
+    expect_error(
+        mk_tfrmt(element_row_grp_loc("column", column_grps = "foo")),
+        "Not found in `group`: foo",
+        class = "_tfrmt_invalid_row_grp_loc_grps"
+    )
+    expect_error(
+        mk_tfrmt(
+            element_row_grp_loc(
+                "column",
+                column_grps = "grp1",
+                indented_grps = "grp2"
+            )
+        ),
+        "Missing: grp3",
+        class = "_tfrmt_invalid_row_grp_loc_grps"
+    )
+    expect_error(
+        mk_tfrmt(element_row_grp_loc("column", column_grps = "grp2")),
+        "must be the leading levels",
+        class = "_tfrmt_invalid_row_grp_loc_grps"
+    )
+    expect_no_error(
+        mk_tfrmt(
+            element_row_grp_loc("column", column_grps = c("grp1", "grp2"))
+        )
+    )
+
+    # col_style_plan may only target groups that keep their own column
+    expect_error(
+        mk_tfrmt(
+            element_row_grp_loc("column", column_grps = "grp1"),
+            col_style_plan = col_style_plan(
+                col_style_structure(col = "grp2", align = "left")
+            )
+        ),
+        class = "_tfrmt_invalid_row_grp_col_style_plan"
+    )
+    expect_no_error(
+        mk_tfrmt(
+            element_row_grp_loc("column", column_grps = "grp1"),
+            col_style_plan = col_style_plan(
+                col_style_structure(col = "grp1", align = "left")
+            )
+        )
+    )
+})

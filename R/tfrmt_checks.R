@@ -118,6 +118,76 @@ check_group_var_consistency_body_plan <- function(x) {
     }
 }
 
+#' Check `column_grps` / `indented_grps` in the row_grp_plan label location
+#'
+#' Named variables must be group variables, together they must cover all group
+#' variables (if both are supplied), and column groups must be the leading
+#' levels of `group`.
+#'
+#' @noRd
+#' @param x tfrmt to be checked
+#'
+check_row_grp_loc_grps <- function(x) {
+    label_loc <- x$row_grp_plan$label_loc
+    if (
+        rlang::is_empty(x$group) ||
+            is.null(label_loc) ||
+            (is.null(label_loc$column_grps) && is.null(label_loc$indented_grps))
+    ) {
+        return(invisible(NULL))
+    }
+
+    group_as_char <- unname(purrr::map_chr(x$group, rlang::as_label))
+
+    not_grps <- setdiff(
+        c(label_loc$column_grps, label_loc$indented_grps),
+        group_as_char
+    )
+    if (length(not_grps) > 0) {
+        rlang::abort(
+            paste0(
+                "`column_grps`/`indented_grps` in `element_row_grp_loc()` must be `group` variables. ",
+                "Not found in `group`: ",
+                toString(not_grps)
+            ),
+            class = "_tfrmt_invalid_row_grp_loc_grps"
+        )
+    }
+
+    if (!is.null(label_loc$column_grps) && !is.null(label_loc$indented_grps)) {
+        missing_grps <- setdiff(
+            group_as_char,
+            c(label_loc$column_grps, label_loc$indented_grps)
+        )
+        if (length(missing_grps) > 0) {
+            rlang::abort(
+                paste0(
+                    "When both `column_grps` and `indented_grps` are supplied they must ",
+                    "include every `group` variable. Missing: ",
+                    toString(missing_grps)
+                ),
+                class = "_tfrmt_invalid_row_grp_loc_grps"
+            )
+        }
+    }
+
+    column_grps <- row_grp_loc_column_grps(label_loc, x$group)
+    if (!identical(column_grps, group_as_char[seq_along(column_grps)])) {
+        rlang::abort(
+            paste0(
+                "`column_grps` must be the leading levels of `group` (",
+                toString(group_as_char),
+                "). Column group(s) nested under an indented group: ",
+                toString(setdiff(
+                    column_grps,
+                    group_as_char[seq_along(column_grps)]
+                ))
+            ),
+            class = "_tfrmt_invalid_row_grp_loc_grps"
+        )
+    }
+}
+
 check_group_var_consistency_row_grp_plan <- function(x) {
     if (!is.null(x$row_grp_plan)) {
         is_invalid_row_grp_plan <- FALSE
@@ -217,13 +287,21 @@ check_col_style_row_grp_consistency <- function(x) {
 
         r_grp_plan_col_loc <- x$row_grp_plan$label_loc$location
 
+        # group variables that keep their own column in the output
+        if (identical(r_grp_plan_col_loc, "column")) {
+            grp_has_col <- group_as_char %in%
+                row_grp_loc_column_grps(x$row_grp_plan$label_loc, x$group)
+        } else {
+            grp_has_col <- seq_along(group_as_char) == 1
+        }
+
         col_align_plan_as_char <- x$col_style_plan %>%
             lapply(function(x) x$cols %>% purrr::map_chr(rlang::as_label))
         for (cap_vars_idx in seq_along(col_align_plan_as_char)) {
             grp_in_cap <- group_as_char %in%
                 col_align_plan_as_char[[cap_vars_idx]]
 
-            if (any(grp_in_cap[-1]) && r_grp_plan_col_loc != "column") {
+            if (any(grp_in_cap & !grp_has_col)) {
                 is_invalid_plan <- TRUE
                 invalid_groups <- group_as_char[grp_in_cap]
                 is_invalid_plan_message <- c(
