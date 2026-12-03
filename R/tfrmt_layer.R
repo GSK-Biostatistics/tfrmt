@@ -231,6 +231,7 @@ update_group <- function(tfrmt, ...) {
     }
 
     check_group_var_consistency(tfrmt)
+    check_row_grp_loc_grps(tfrmt)
 
     tfrmt
 }
@@ -266,7 +267,16 @@ update_groups_row_grp_plan <- function(tfrmt_row_grp_plan, new_group_map) {
         }
         struct
     })
-    do.call("row_grp_plan", c(row_grp_structs, tfrmt_row_grp_plan["label_loc"]))
+
+    label_loc <- tfrmt_row_grp_plan$label_loc
+    if (!is.null(label_loc$column_grps)) {
+        renamed <- label_loc$column_grps %in% names(new_group_map)
+        label_loc$column_grps[renamed] <- unname(
+            new_group_map[label_loc$column_grps[renamed]]
+        )
+    }
+
+    do.call("row_grp_plan", c(row_grp_structs, list(label_loc = label_loc)))
 }
 
 update_groups_footnote_plan <- function(tfrmt_footnote_plan, new_group_map) {

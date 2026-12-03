@@ -277,3 +277,109 @@ test_that("Error message for invalid col_style_structure includes group details"
         "Invalid col_style_structure in row_grp_plan"
     )
 })
+
+test_that("element_row_grp_loc() validates column_grps", {
+    expect_error(
+        element_row_grp_loc("indented", column_grps = "grp1"),
+        "can only be used when `location = \"mixed\"`",
+        fixed = TRUE,
+        class = "_tfrmt_invalid_row_grp_loc_grps"
+    )
+    expect_error(
+        element_row_grp_loc("column", column_grps = "grp1"),
+        "can only be used when `location = \"mixed\"`",
+        fixed = TRUE,
+        class = "_tfrmt_invalid_row_grp_loc_grps"
+    )
+    expect_error(
+        element_row_grp_loc("mixed"),
+        "`column_grps` must be supplied",
+        fixed = TRUE,
+        class = "_tfrmt_invalid_row_grp_loc_grps"
+    )
+    expect_error(
+        element_row_grp_loc("mixed", column_grps = 2),
+        "must be a character vector",
+        class = "_tfrmt_invalid_row_grp_loc_grps"
+    )
+
+    mk_tfrmt <- function(label_loc, ...) {
+        tfrmt(
+            group = c(grp1, grp2, grp3),
+            label = lbl,
+            row_grp_plan = row_grp_plan(label_loc = label_loc),
+            ...
+        )
+    }
+
+    expect_error(
+        mk_tfrmt(element_row_grp_loc("mixed", column_grps = "foo")),
+        "Not found in `group`: foo",
+        class = "_tfrmt_invalid_row_grp_loc_grps"
+    )
+    expect_error(
+        mk_tfrmt(
+            element_row_grp_loc("mixed", column_grps = c("grp1", "grp2", "grp3"))
+        ),
+        "Use `element_row_grp_loc(location = \"column\")` instead",
+        fixed = TRUE,
+        class = "_tfrmt_invalid_row_grp_loc_grps"
+    )
+    expect_error(
+        mk_tfrmt(element_row_grp_loc("mixed", column_grps = "grp2")),
+        "must be the leading levels",
+        class = "_tfrmt_invalid_row_grp_loc_grps"
+    )
+    # every column group nested under an indented group is reported
+    expect_error(
+        mk_tfrmt(element_row_grp_loc("mixed", column_grps = c("grp2", "grp3"))),
+        "nested under an indented group: grp2, grp3",
+        class = "_tfrmt_invalid_row_grp_loc_grps"
+    )
+    expect_no_error(
+        mk_tfrmt(
+            element_row_grp_loc("mixed", column_grps = c("grp1", "grp2"))
+        )
+    )
+
+    # col_style_plan may only target groups that keep their own column
+    expect_error(
+        mk_tfrmt(
+            element_row_grp_loc("mixed", column_grps = "grp1"),
+            col_style_plan = col_style_plan(
+                col_style_structure(col = "grp2", align = "left")
+            )
+        ),
+        class = "_tfrmt_invalid_row_grp_col_style_plan"
+    )
+    expect_no_error(
+        mk_tfrmt(
+            element_row_grp_loc("mixed", column_grps = "grp1"),
+            col_style_plan = col_style_plan(
+                col_style_structure(col = "grp1", align = "left")
+            )
+        )
+    )
+    # only the groups without their own column are reported
+    expect_error(
+        mk_tfrmt(
+            element_row_grp_loc("mixed", column_grps = "grp1"),
+            col_style_plan = col_style_plan(
+                col_style_structure(col = c(grp1, grp2), align = "left")
+            )
+        ),
+        "`col` value: grp2
+",
+        fixed = TRUE,
+        class = "_tfrmt_invalid_row_grp_col_style_plan"
+    )
+    # "column" still allows col_style_plan on any group
+    expect_no_error(
+        mk_tfrmt(
+            element_row_grp_loc("column"),
+            col_style_plan = col_style_plan(
+                col_style_structure(col = "grp2", align = "left")
+            )
+        )
+    )
+})

@@ -1552,3 +1552,262 @@ test_that("Check apply_row_grp_lbl - expect error when NA in label column", {
         )
     )
 })
+
+test_that("mixed location folds the non-column groups into the label column", {
+    # nolint start: commas_linter
+    df <- tibble::tribble(
+        ~grp1 , ~grp2 , ~lbl  , ~ord , ~trt , ~param , ~value ,
+        "A"   , "a"   , "a"   , 1    , "x"  , "n"    , 1      ,
+        "A"   , "a"   , "a_1" , 2    , "x"  , "n"    , 2      ,
+        "A"   , "b"   , "b_1" , 3    , "x"  , "n"    , 3      ,
+        "B"   , "c"   , "c"   , 4    , "x"  , "n"    , 4      ,
+        "B"   , "c"   , "c_1" , 5    , "x"  , "n"    , 5
+    )
+    # nolint end
+
+    mk_tfrmt <- function(label_loc) {
+        tfrmt(
+            group = c(grp1, grp2),
+            label = lbl,
+            column = trt,
+            param = param,
+            value = value,
+            sorting_cols = ord,
+            col_plan = col_plan(-ord),
+            body_plan = body_plan(
+                frmt_structure(frmt("x"))
+            ),
+            row_grp_plan = row_grp_plan(label_loc = label_loc)
+        )
+    }
+
+    # nolint start: commas_linter
+    expected <- tibble::tribble(
+        ~grp1 , ~lbl    , ~x  , ~..tfrmt_row_grp_lbl ,
+        "A"   , "a"     , "1" , FALSE                ,
+        "A"   , "  a_1" , "2" , FALSE                ,
+        "A"   , "b"     , NA  , TRUE                 ,
+        "A"   , "  b_1" , "3" , FALSE                ,
+        "B"   , "c"     , "4" , FALSE                ,
+        "B"   , "  c_1" , "5" , FALSE
+    )
+    # nolint end
+
+    out <- apply_tfrmt(
+        df,
+        mk_tfrmt(element_row_grp_loc("mixed", column_grps = "grp1")),
+        mock = FALSE
+    )
+    expect_equal(
+        dplyr::ungroup(out),
+        expected,
+        ignore_attr = TRUE
+    )
+
+    # "column" keeps every group in its own column
+    out <- apply_tfrmt(
+        df,
+        mk_tfrmt(element_row_grp_loc("column")),
+        mock = FALSE
+    )
+    expect_named(out, c("grp1", "grp2", "lbl", "x"))
+    expect_false(any(startsWith(out$lbl, " ")))
+})
+
+test_that("mixed location renders a two-column stub in gt", {
+    # nolint start: commas_linter
+    df <- tibble::tribble(
+        ~grp1 , ~grp2 , ~lbl  , ~trt , ~param , ~value ,
+        "A"   , "a"   , "a"   , "x"  , "n"    , 1      ,
+        "A"   , "a"   , "a_1" , "x"  , "n"    , 2
+    )
+    # nolint end
+
+    gt_out <- tfrmt(
+        group = c(grp1, grp2),
+        label = lbl,
+        column = trt,
+        param = param,
+        value = value,
+        body_plan = body_plan(
+            frmt_structure(frmt("x"))
+        ),
+        row_grp_plan = row_grp_plan(
+            label_loc = element_row_grp_loc("mixed", column_grps = "grp1")
+        ),
+        col_plan = col_plan(Group = grp1, Label = lbl, everything())
+    ) %>%
+        print_to_gt(df)
+
+    boxhead <- gt_out[["_boxhead"]]
+    expect_identical(boxhead$var[boxhead$type == "stub"], c("grp1", "lbl"))
+    expect_false("grp2" %in% boxhead$var)
+    expect_identical(
+        as.character(unlist(gt_out[["_stubhead"]]$label)),
+        c("Group", "Label")
+    )
+})
+
+test_that("mixed location splits three groups at column_grps", {
+    # nolint start: commas_linter
+    df <- tibble::tribble(
+        ~grp1 , ~grp2 , ~grp3 , ~lbl , ~ord , ~trt , ~param , ~value ,
+        "A"   , "a"   , "i"   , "l1" , 1    , "x"  , "n"    , 1      ,
+        "A"   , "a"   , "j"   , "l2" , 2    , "x"  , "n"    , 2      ,
+        "A"   , "b"   , "k"   , "l3" , 3    , "x"  , "n"    , 3      ,
+        "B"   , "c"   , "m"   , "l4" , 4    , "x"  , "n"    , 4
+    )
+    # nolint end
+
+    mk_tfrmt <- function(column_grps, ...) {
+        tfrmt(
+            group = c(grp1, grp2, grp3),
+            label = lbl,
+            column = trt,
+            param = param,
+            value = value,
+            sorting_cols = ord,
+            col_plan = col_plan(-ord),
+            body_plan = body_plan(
+                frmt_structure(frmt("x"))
+            ),
+            row_grp_plan = row_grp_plan(
+                ...,
+                label_loc = element_row_grp_loc(
+                    "mixed",
+                    column_grps = column_grps
+                )
+            )
+        )
+    }
+
+    # one column group: grp2 and grp3 are indented with the label
+    out <- apply_tfrmt(df, mk_tfrmt("grp1"), mock = FALSE)
+    expect_named(out, c("grp1", "lbl", "x", "..tfrmt_row_grp_lbl"))
+    expect_identical(
+        out$lbl,
+        c(
+            "a", "  i", "    l1", "  j", "    l2", "b", "  k", "    l3",
+            "c", "  m", "    l4"
+        )
+    )
+
+    # two column groups: only grp3 is indented with the label
+    out <- apply_tfrmt(df, mk_tfrmt(c("grp1", "grp2")), mock = FALSE)
+    expect_named(
+        out,
+        c("grp1", "grp2", "lbl", "x", "..tfrmt_row_grp_lbl")
+    )
+    expect_identical(
+        out$lbl,
+        c("i", "  l1", "j", "  l2", "k", "  l3", "m", "  l4")
+    )
+
+    # column_grps can be given in any order
+    expect_identical(
+        apply_tfrmt(df, mk_tfrmt(c("grp2", "grp1")), mock = FALSE),
+        out
+    )
+
+    # post_space rows are added after each column group block
+    out <- apply_tfrmt(
+        df,
+        mk_tfrmt(
+            "grp1",
+            row_grp_structure(
+                group_val = list(grp1 = ".default"),
+                element_block(post_space = "---")
+            )
+        ),
+        mock = FALSE
+    )
+    expect_identical(
+        out$lbl,
+        c(
+            "a", "  i", "    l1", "  j", "    l2", "b", "  k", "    l3",
+            "    --", "c", "  m", "    l4"
+        )
+    )
+    expect_identical(out$grp1, c(rep("A", 9), rep("B", 3)))
+})
+
+test_that("mixed location indents every group when col_plan drops the column groups", {
+    # nolint start: commas_linter
+    df <- tibble::tribble(
+        ~grp1 , ~grp2 , ~grp3 , ~lbl , ~ord , ~trt , ~param , ~value ,
+        "A"   , "a"   , "i"   , "l1" , 1    , "x"  , "n"    , 1      ,
+        "A"   , "b"   , "j"   , "l2" , 2    , "x"  , "n"    , 2
+    )
+    # nolint end
+
+    mk_tfrmt <- function(label_loc) {
+        tfrmt(
+            group = c(grp1, grp2, grp3),
+            label = lbl,
+            column = trt,
+            param = param,
+            value = value,
+            sorting_cols = ord,
+            col_plan = col_plan(-ord, -grp1),
+            body_plan = body_plan(
+                frmt_structure(frmt("x"))
+            ),
+            row_grp_plan = row_grp_plan(label_loc = label_loc)
+        )
+    }
+
+    out <- apply_tfrmt(
+        df,
+        mk_tfrmt(element_row_grp_loc("mixed", column_grps = "grp1")),
+        mock = FALSE
+    )
+    expect_identical(
+        out$lbl,
+        c("a", "  i", "    l1", "b", "  j", "    l2")
+    )
+    expect_equal(
+        out,
+        apply_tfrmt(df, mk_tfrmt(element_row_grp_loc("indented")), mock = FALSE),
+        ignore_attr = TRUE
+    )
+})
+
+test_that("mixed location keeps column spanners alongside the two-column stub", {
+    # nolint start: commas_linter
+    df <- tibble::tribble(
+        ~grp1 , ~grp2 , ~lbl  , ~span     , ~trt      , ~param , ~value ,
+        "A"   , "a"   , "a_1" , "Active"  , "low"     , "n"    , 1      ,
+        "A"   , "a"   , "a_1" , "Active"  , "high"    , "n"    , 2      ,
+        "A"   , "a"   , "a_1" , "Placebo" , "Placebo" , "n"    , 3
+    )
+    # nolint end
+
+    gt_out <- tfrmt(
+        group = c(grp1, grp2),
+        label = lbl,
+        column = c(span, trt),
+        param = param,
+        value = value,
+        body_plan = body_plan(
+            frmt_structure(frmt("x"))
+        ),
+        row_grp_plan = row_grp_plan(
+            label_loc = element_row_grp_loc("mixed", column_grps = "grp1")
+        ),
+        col_plan = col_plan(
+            Group = grp1,
+            Term = lbl,
+            span_structure(span = c(Active)),
+            Placebo
+        )
+    ) %>%
+        print_to_gt(df)
+
+    boxhead <- gt_out[["_boxhead"]]
+    expect_identical(boxhead$var[boxhead$type == "stub"], c("grp1", "lbl"))
+    expect_identical(
+        as.character(unlist(gt_out[["_stubhead"]]$label)),
+        c("Group", "Term")
+    )
+    expect_true("Active" %in% gt_out[["_spanners"]]$spanner_label)
+})

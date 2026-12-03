@@ -5,22 +5,34 @@
 \title{Element Row Group Location}
 \usage{
 element_row_grp_loc(
-  location = c("indented", "spanning", "column", "noprint", "gtdefault"),
-  indent = "  "
+  location = c("indented", "spanning", "column", "mixed", "noprint", "gtdefault"),
+  indent = "  ",
+  column_grps = NULL
 )
 }
 \arguments{
 \item{location}{Location of the row group labels. Specifying 'indented'
 combines all group and label variables into a single column with each
-sub-group indented under its parent. 'spanning' and 'column' retain the
-highest level group variable in its own column and combine all remaining
-group and label variables into a single column with sub-groups indented. The
-highest level group column will either be printed as a spanning header or in
-its own column in the gt. The 'noprint' option allows the user to suppress
-group values from being printed. Finally, the 'gtdefault' option allows
-users to use the 'gt' defaults for styling multiple group columns.}
+sub-group indented under its parent. 'spanning' retains the highest level
+group variable, printed as a spanning header, and combines all remaining
+group and label variables into a single column with sub-groups indented.
+'column' prints each group variable side-by-side in its own stub column.
+'mixed' prints the group variables named in \code{column_grps} in their own stub
+columns and combines the remaining group variables with the label variable
+in a single column, with sub-groups indented. The 'noprint' option allows
+the user to suppress group values from being printed. Finally, the
+'gtdefault' option allows users to use the 'gt' defaults for styling
+multiple group columns. Note that footnotes cannot yet be attached to
+group values printed in their own stub column ('column', or the
+\code{column_grps} of 'mixed').}
 
 \item{indent}{A string of the number of spaces you want to indent}
+
+\item{column_grps}{Required when \code{location = "mixed"} and must be \code{NULL} for
+every other location. A character vector naming the group variables to
+print side-by-side in their own stub columns. These must be the leading
+(highest) levels of \code{group}, given in any order; every remaining group
+variable is indented with the label.}
 }
 \value{
 element_row_grp_loc object
@@ -52,6 +64,24 @@ tfrmt_spec <- tfrmt(
             frmt("xx")
         )
     )
+)
+
+## grp1 in its own column, grp2 indented with label in a second column
+tfrmt_spec <- tfrmt(
+  group = c(grp1, grp2),
+  label = label,
+  param = param,
+  value = value,
+  column = column,
+  row_grp_plan = row_grp_plan(
+    label_loc = element_row_grp_loc(
+      location = "mixed",
+      column_grps = "grp1"
+    )
+  ),
+  body_plan = body_plan(
+    frmt_structure(frmt("xx"))
+  )
 )
 
 }

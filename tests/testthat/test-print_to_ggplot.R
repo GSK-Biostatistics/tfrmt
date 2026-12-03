@@ -70,6 +70,19 @@ test_that("inputs are as expected", {
         "print_to_ggplot must have label location 'indented' if row_group_plan is present"
     )
     expect_error(
+        print_to_ggplot(
+            tfrmt(
+                tfrmt_2,
+                group = c(group, subgroup),
+                row_grp_plan = row_grp_plan(
+                    label_loc = element_row_grp_loc("mixed", column_grps = "group")
+                )
+            ),
+            risk
+        ),
+        "print_to_ggplot must have label location 'indented' if row_group_plan is present"
+    )
+    expect_error(
         print_to_ggplot(tfrmt_4, risk),
         "print_to_ggplot does not support multiple column variables"
     )

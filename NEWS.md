@@ -6,8 +6,10 @@
 * Removed unused `grp_row_test_data` function, which improves test coverage for `R/apply_row_grp_plan.R` (#662).
 * `footnote_structure()` now returns its elements in the same order as its arguments (`footnote_text`, `column_val`, `group_val`, `label_val`) (#589).
 * Add markdown processing of `title`, `subtitle`, and `source_note` (#664).
+* `element_row_grp_loc()` gains a `"mixed"` location and a `column_grps` argument. The group variables named in `column_grps` are printed side-by-side in their own stub columns and the remaining group variables are indented with the label in a single column.
 
 ## Bug fixes
+* The error raised when a `col_style_plan()` entry targets a group variable that is not printed in its own column now lists only those group variables, rather than every group variable in the entry.
 * Robustly check that all required inputs (column, param, and value) are supplied to prevent unhelpful errors during table printing (#660).
 * `span_structure()` now gives clear errors for invalid input: calling it with no arguments, giving a span an empty value (e.g. `""` or `c()`), or nesting a `span_structure()` inside another one (#639).
 * Error messages for invalid entries in `col_plan()` and `span_structure()` have been reworded to be clearer.

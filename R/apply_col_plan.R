@@ -21,7 +21,8 @@ create_stub_head <- function(
     col_plan_vars,
     group,
     label,
-    row_grp_plan_label_loc
+    row_grp_plan_label_loc,
+    column_grps = NULL
 ) {
     # all group/label vars
     grps <- purrr::map_chr(c(group, label), rlang::as_label)
@@ -33,14 +34,19 @@ create_stub_head <- function(
     if (length(grps) > 0 && length(col_plan_vars_chr) > 0) {
         # grab just the groups from col_plan_vars_chr
         col_plan_grps <- col_plan_vars_chr[which(col_plan_vars_chr %in% grps)]
-        nms_grps <- col_plan_grps[match(grps, col_plan_grps, nomatch = 0)] %>%
-            names()
+        stub_vars <- col_plan_grps[match(grps, col_plan_grps, nomatch = 0)]
+        nms_grps <- names(stub_vars)
 
         if (length(nms_grps) > 0) {
             stub <- nms_grps
 
-            # only row_grp_plan "column" option gets >1 stub label
-            if (row_grp_plan_label_loc != "column") {
+            if (identical(row_grp_plan_label_loc, "mixed")) {
+                # one label per column group, then one for the indented label column
+                is_column_grp <- stub_vars %in% column_grps
+                indented_no_empty <- setdiff(nms_grps[!is_column_grp], "")
+                stub <- c(nms_grps[is_column_grp], c(indented_no_empty, "")[1])
+            } else if (!row_grp_loc_has_grp_cols(row_grp_plan_label_loc)) {
+                # only row_grp_plan "column"/"mixed" options get >1 stub label
                 stub_no_empty <- setdiff(stub, "")
                 stub <- c(stub_no_empty, "")[1]
             }

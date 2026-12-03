@@ -224,6 +224,7 @@ tfrmt <- function(
     ## any span_structures in col_plan
     check_column_and_col_plan(new_tfrmt)
     check_group_var_consistency(new_tfrmt)
+    check_row_grp_loc_grps(new_tfrmt)
     check_col_style_row_grp_consistency(new_tfrmt)
     check_footnote_plan(new_tfrmt)
 

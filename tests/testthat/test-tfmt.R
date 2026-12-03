@@ -1228,6 +1228,46 @@ test_that("updating tfrmt - updating group vars - row_grp_plan", {
     )
 })
 
+test_that("updating tfrmt - updating group vars - mixed label_loc", {
+    tfrmt1 <- tfrmt(
+        group = c(group1, group2, group3),
+        row_grp_plan = row_grp_plan(
+            label_loc = element_row_grp_loc(
+                "mixed",
+                column_grps = c("group1", "group2")
+            )
+        )
+    )
+
+    # renaming a column group renames it in column_grps too
+    tfrmt2 <- tfrmt1 %>%
+        update_group(New_Group = group1)
+
+    expect_equal(
+        tfrmt2,
+        tfrmt(
+            group = c(New_Group, group2, group3),
+            row_grp_plan = row_grp_plan(
+                label_loc = element_row_grp_loc(
+                    "mixed",
+                    column_grps = c("New_Group", "group2")
+                )
+            )
+        ),
+        ignore_function_env = TRUE,
+        ignore_formula_env = TRUE
+    )
+
+    # renaming an indented group leaves column_grps unchanged
+    tfrmt3 <- tfrmt1 %>%
+        update_group(New_Group = group3)
+
+    expect_identical(
+        tfrmt3$row_grp_plan$label_loc$column_grps,
+        c("group1", "group2")
+    )
+})
+
 test_that("updating tfrmt - updating group vars - footnote_plan", {
     tfrmt1 <- tfrmt(
         group = c(group1, group2),

@@ -56,6 +56,10 @@ apply_tfrmt <- function(.data, tfrmt, mock = FALSE) {
             location = "indented"
         )
     }
+    column_grps <- row_grp_loc_column_grps(
+        tfrmt$row_grp_plan$label_loc,
+        tfrmt$group
+    )
 
     tbl_dat_wide_processed <- tbl_dat_wide %>%
         #Apply row group structures defined in row_grp_plan
@@ -71,7 +75,8 @@ apply_tfrmt <- function(.data, tfrmt, mock = FALSE) {
             tfrmt$page_plan,
             tfrmt$group,
             tfrmt$label,
-            tfrmt$row_grp_plan$label_loc$location
+            tfrmt$row_grp_plan$label_loc$location,
+            length(column_grps)
         )
 
     # if big_n is to be by page, check that the big N's match the # of tables,
@@ -93,7 +98,8 @@ apply_tfrmt <- function(.data, tfrmt, mock = FALSE) {
         col_plan_vars,
         tfrmt$group,
         tfrmt$label,
-        tfrmt$row_grp_plan$label_loc$location
+        tfrmt$row_grp_plan$label_loc$location,
+        column_grps = column_grps
     )
 
     # apply remaining processing to single table or map over list of tables (paginated)

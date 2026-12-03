@@ -228,7 +228,7 @@ cleaned_data_to_gt.default <- function(.data, tfrmt, .unicode_ws) {
     if (length(existing_grp) > 0) {
         if (
             !is.null(tfrmt$row_grp_plan) &&
-                tfrmt$row_grp_plan$label_loc$location != "column"
+                !row_grp_loc_has_grp_cols(tfrmt$row_grp_plan$label_loc$location)
         ) {
             .data <- .data %>%
                 dplyr::group_by(!!!existing_grp)
@@ -278,7 +278,7 @@ cleaned_data_to_gt.default <- function(.data, tfrmt, .unicode_ws) {
     # group label in its own column
     if (
         !is.null(tfrmt$row_grp_plan) &&
-            tfrmt$row_grp_plan$label_loc$location == "column"
+            row_grp_loc_has_grp_cols(tfrmt$row_grp_plan$label_loc$location)
     ) {
         gt_out <- gt_out %>%
             gt::tab_options(
