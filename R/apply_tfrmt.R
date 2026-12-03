@@ -67,11 +67,7 @@ apply_tfrmt <- function(.data, tfrmt, mock = FALSE) {
             tfrmt$page_plan,
             tfrmt$group,
             tfrmt$label,
-            tfrmt$row_grp_plan$label_loc$location,
-            length(row_grp_loc_column_grps(
-                tfrmt$row_grp_plan$label_loc,
-                tfrmt$group
-            ))
+            tfrmt$row_grp_plan$label_loc$location
         )
 
     # if big_n is to be by page, check that the big N's match the # of tables,
@@ -93,11 +89,7 @@ apply_tfrmt <- function(.data, tfrmt, mock = FALSE) {
         col_plan_vars,
         tfrmt$group,
         tfrmt$label,
-        tfrmt$row_grp_plan$label_loc$location,
-        column_grps = row_grp_loc_column_grps(
-            tfrmt$row_grp_plan$label_loc,
-            tfrmt$group
-        )
+        tfrmt$row_grp_plan$label_loc$location
     )
 
     # apply remaining processing to single table or map over list of tables (paginated)

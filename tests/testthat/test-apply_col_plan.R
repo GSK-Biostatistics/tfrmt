@@ -746,32 +746,3 @@ test_that("unite_df_to_data_names() works", {
         )
     )
 })
-
-test_that("create_stub_head() gives one label per column group plus the label column", {
-    expect_identical(
-        create_stub_head(
-            col_plan_vars = rlang::quos(
-                Group1 = grp1,
-                Group2 = grp2,
-                Label = lbl,
-                `1`
-            ),
-            group = rlang::quos(grp1, grp2),
-            label = rlang::quo(lbl),
-            row_grp_plan_label_loc = "column",
-            column_grps = "grp1"
-        ),
-        c("Group1", "Group2")
-    )
-
-    expect_identical(
-        create_stub_head(
-            col_plan_vars = rlang::quos(Group1 = grp1, grp2, Label = lbl, `1`),
-            group = rlang::quos(grp1, grp2),
-            label = rlang::quo(lbl),
-            row_grp_plan_label_loc = "column",
-            column_grps = "grp1"
-        ),
-        c("Group1", "Label")
-    )
-})

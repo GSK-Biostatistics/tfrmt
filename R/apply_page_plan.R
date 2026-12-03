@@ -5,8 +5,6 @@
 #' @param group symbolic list of grouping
 #' @param label symbolic label column
 #' @param row_grp_plan_label_loc row_grp_plan label location
-#' @param n_column_grps number of leading group variables printed as their own
-#'   columns when `row_grp_plan_label_loc` is "column"
 #'
 #' @noRd
 apply_page_plan <- function(
@@ -14,8 +12,7 @@ apply_page_plan <- function(
     page_plan,
     group,
     label,
-    row_grp_plan_label_loc = "indented",
-    n_column_grps = length(group)
+    row_grp_plan_label_loc = "indented"
 ) {
     # first apply page structures
     if (!rlang::is_empty(page_plan$struct_list)) {
@@ -37,8 +34,7 @@ apply_page_plan <- function(
                 page_plan$max_rows,
                 group,
                 label,
-                row_grp_plan_label_loc,
-                n_column_grps
+                row_grp_plan_label_loc
             )
         } else {
             .data <- structure(
@@ -49,8 +45,7 @@ apply_page_plan <- function(
                         page_plan$max_rows,
                         group,
                         label,
-                        row_grp_plan_label_loc,
-                        n_column_grps
+                        row_grp_plan_label_loc
                     )
                 ) %>%
                     purrr::list_flatten(),
@@ -67,8 +62,6 @@ apply_page_plan <- function(
 #' @param .data data
 #' @param max_rows max number of rows per page / # of rows to split after
 #' @param row_grp_plan_label_loc row_grp_plan label location
-#' @param n_column_grps number of leading group variables printed as their own
-#'   columns when `row_grp_plan_label_loc` is "column"
 #'
 #' @noRd
 apply_page_max_rows <- function(
@@ -76,8 +69,7 @@ apply_page_max_rows <- function(
     max_rows,
     group,
     label,
-    row_grp_plan_label_loc,
-    n_column_grps = length(group)
+    row_grp_plan_label_loc
 ) {
     # Ensure empty strings in grouping columns are treated as literal spaces
     # so pagination math doesn't break
@@ -103,8 +95,7 @@ apply_page_max_rows <- function(
     #   nolint start: commented_code_linter
     #      - "gtdefault": +1
     #      - "spanning" / "indented" : # of grouping vars
-    #      - "column": # of indented grouping vars
-    #      - "noprint": +0
+    #      - "noprint", "column": +0
     #   nolint end
     n_grp_vars <- length(group)
     n_grp_rows <- switch(
@@ -112,7 +103,7 @@ apply_page_max_rows <- function(
         gtdefault = 1,
         spanning = n_grp_vars,
         indented = n_grp_vars,
-        column = max(n_grp_vars - n_column_grps, 0),
+        column = 0,
         noprint = 0
     )
 
@@ -152,20 +143,13 @@ apply_page_max_rows <- function(
         if (
             length(group) == 0 ||
                 rlang::is_empty(label) ||
-                row_grp_plan_label_loc %in% c("gtdefault", "noprint") ||
-                (row_grp_plan_label_loc == "column" &&
-                    n_column_grps >= length(group))
+                row_grp_plan_label_loc %in% c("gtdefault", "noprint", "column")
         ) {
             cur_dat_new <- dplyr::bind_rows(cur_dat, next_dat)
         } else {
             #  combine any grouping columns that need combining into label
             cur_dat_new <- dplyr::bind_rows(cur_dat, next_dat) %>%
-                combine_group_cols_mod(
-                    group,
-                    label,
-                    row_grp_plan_label_loc,
-                    n_column_grps
-                )
+                combine_group_cols_mod(group, label, row_grp_plan_label_loc)
         }
 
         # if the table is within our limit, keep it
@@ -395,8 +379,7 @@ combine_group_cols_mod <- function(
     .data,
     group,
     label,
-    element_row_grp_loc = NULL,
-    n_column_grps = 0
+    element_row_grp_loc = NULL
 ) {
     top_grouping <- group #used for splitting in case of spanning label
 
@@ -415,8 +398,6 @@ combine_group_cols_mod <- function(
 
     if (element_row_grp_loc %in% c("spanning") && length(group) > 0) {
         group <- group[-1]
-    } else if (identical(element_row_grp_loc, "column")) {
-        group <- group[-seq_len(n_column_grps)]
     }
 
     while (length(group) > 0 && !is.null(label)) {
