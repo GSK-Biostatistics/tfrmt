@@ -1121,3 +1121,80 @@ test_that("print_to_gt() handles spanner labels matching a column or containing 
     col_labels <- purrr::map_chr(gt_out[["_boxhead"]]$column_label, as.character)
     expect_identical(col_labels[1:4], c("lbl", "n", "pct", "n"))
 })
+
+test_that("print_to_gt() keeps repeated mid-level spanners under their parents (#637)", {
+    # nolint start: commas_linter
+    sample_df <- tibble::tribble(
+        ~row_label , ~trt      , ~sex_trt         , ~stat , ~param , ~value ,
+        "Subjects" , "Active"  , "Active_Female"  , "n"   , "val"  ,     40 ,
+        "Subjects" , "Active"  , "Active_Female"  , "pct" , "val"  ,   47.1 ,
+        "Subjects" , "Active"  , "Active_Male"    , "n"   , "val"  ,     45 ,
+        "Subjects" , "Active"  , "Active_Male"    , "pct" , "val"  ,   52.9 ,
+        "Subjects" , "Placebo" , "Placebo_Female" , "n"   , "val"  ,     38 ,
+        "Subjects" , "Placebo" , "Placebo_Female" , "pct" , "val"  ,   50.7 ,
+        "Subjects" , "Placebo" , "Placebo_Male"   , "n"   , "val"  ,     37 ,
+        "Subjects" , "Placebo" , "Placebo_Male"   , "pct" , "val"  ,   49.3
+    )
+    # nolint end
+
+    sample_tfrmt <- tfrmt(
+        label = "row_label",
+        column = c(trt, sex_trt, stat),
+        param = "param",
+        value = "value",
+        body_plan = body_plan(
+            frmt_structure(
+                group_val = ".default",
+                label_val = ".default",
+                val = frmt("xx.x")
+            )
+        ),
+        col_plan = col_plan(
+            span_structure(
+                trt = "Active",
+                sex_trt = c("Female" = "Active_Female", "Male" = "Active_Male"),
+                stat = c(n, pct)
+            ),
+            span_structure(
+                trt = "Placebo",
+                sex_trt = c("Female" = "Placebo_Female", "Male" = "Placebo_Male"),
+                stat = c(n, pct)
+            )
+        )
+    )
+
+    gt_out <- print_to_gt(sample_tfrmt, sample_df)
+
+    # treatment first, then sex, as in the col_plan
+    d <- .tlang_delim
+    expected_cols <- paste(
+        rep(c("Active", "Placebo"), each = 4),
+        rep(rep(c("Female", "Male"), each = 2), times = 2),
+        rep(c("n", "pct"), times = 4),
+        sep = d
+    )
+    vars <- setdiff(
+        gt_out[["_boxhead"]]$var,
+        c("row_label", "..tfrmt_row_grp_lbl")
+    )
+    expect_identical(vars, expected_cols)
+
+    # a Female and a Male spanner under each treatment, each treatment once
+    spanners <- gt_out[["_spanners"]]
+    expect_identical(
+        purrr::map_chr(spanners$spanner_label, as.character),
+        c("Female", "Male", "Female", "Male", "Active", "Placebo")
+    )
+    expect_identical(spanners$spanner_level, c(1L, 1L, 1L, 1L, 2L, 2L))
+    expect_identical(
+        spanners$vars,
+        list(
+            expected_cols[1:2],
+            expected_cols[3:4],
+            expected_cols[5:6],
+            expected_cols[7:8],
+            expected_cols[1:4],
+            expected_cols[5:8]
+        )
+    )
+})
