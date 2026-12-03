@@ -4,7 +4,6 @@
 * Removed unused `grp_row_test_data` function, which improves test coverage for `R/apply_row_grp_plan.R` (#662).
 * `footnote_structure()` now returns its elements in the same order as its arguments (`footnote_text`, `column_val`, `group_val`, `label_val`) (#589).
 * Add markdown processing of `title`, `subtitle`, and `source_note` (#664).
-* `element_row_grp_loc()` gains `column_grps` and `indented_grps` arguments for `location = "column"`, allowing a mixed layout where some group variables are printed side-by-side in their own stub columns and the remaining group variables are indented with the label in a single column.
 
 ## Bug fixes
 * Robustly check that all required inputs (column, param, and value) are supplied to prevent unhelpful errors during table printing (#660).

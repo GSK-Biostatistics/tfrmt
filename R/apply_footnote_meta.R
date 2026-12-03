@@ -226,22 +226,10 @@ get_row_loc <- function(
                 length() ==
                 0
 
-            # "column" location with some groups folded into the label column
-            column_grps <- row_grp_loc_column_grps(element_row_grp_loc, group)
-            fn_grps <- if (is.null(names(loc_info$group_val))) {
-                group_str[seq_along(loc_info$group_val)]
-            } else {
-                intersect(group_str, names(loc_info$group_val))
-            }
-            in_indented_grp <- row_grp == "column" &&
-                length(fn_grps) > 0 &&
-                !utils::tail(fn_grps, 1) %in% column_grps
-
             #Will the footnote be in the label column
             lb_col_test <- !is.null(loc_info$label_val) | #label level so in label col
                 row_grp == "indented" | #indented so in label column
-                (!highest_grp & !row_grp %in% c("", "gtdefault", "column")) | #there is a row_grp_plan and this isn't the highest group so indented
-                in_indented_grp #group folded into the label column
+                (!highest_grp & !row_grp %in% c("", "gtdefault", "column")) #there is a row_grp_plan and this isn't the highest group so indented
 
             if (lb_col_test) {
                 grp_expr <- expr_to_filter(group, loc_info$group_val)

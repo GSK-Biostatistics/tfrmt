@@ -158,12 +158,8 @@ apply_row_grp_lbl <- function(
     if (
         length(grps_avail) == 0 ||
             rlang::is_empty(label) ||
-            element_row_grp_loc$location %in% c("gtdefault", "noprint") ||
-            (element_row_grp_loc$location == "column" &&
-                !row_grp_loc_has_indented(
-                    element_row_grp_loc,
-                    as_vars(grps_avail)
-                ))
+            element_row_grp_loc$location %in%
+                c("gtdefault", "noprint", "column")
     ) {
         add_ln_df <- .data
     } else {
@@ -290,13 +286,6 @@ combine_group_cols <- function(
     ) {
         group <- group[-1]
         indent <- element_row_grp_loc$indent
-    } else if (element_row_grp_loc$location == "column") {
-        # column groups stay in their own columns; only indent the rest
-        n_column_grps <- length(
-            row_grp_loc_column_grps(element_row_grp_loc, group)
-        )
-        group <- group[-seq_len(n_column_grps)]
-        indent <- element_row_grp_loc$indent
     } else {
         indent <- element_row_grp_loc$indent
     }
@@ -403,27 +392,14 @@ remove_grp_cols <- function(.data, element_row_grp_loc, group, label = NULL) {
 
     if (
         length(grps_avail) == 0 ||
-            element_row_grp_loc$location == "gtdefault" ||
-            (element_row_grp_loc$location == "column" &&
-                !row_grp_loc_has_indented(
-                    element_row_grp_loc,
-                    as_vars(grps_avail)
-                ))
+            element_row_grp_loc$location %in% c("gtdefault", "column")
     ) {
         add_ln_df <- .data
     } else {
         group <- as_vars(grps_avail)
 
         # Either drop group columns ("no print"), or format them w/ label
-        if (element_row_grp_loc$location == "column") {
-            # drop the group columns that were folded into the label
-            indented_grps <- setdiff(
-                grps_avail,
-                row_grp_loc_column_grps(element_row_grp_loc, group)
-            )
-            add_ln_df <- .data %>%
-                dplyr::select(-tidyselect::all_of(indented_grps))
-        } else if (element_row_grp_loc$location == "noprint") {
+        if (element_row_grp_loc$location == "noprint") {
             add_ln_df <- .data %>%
                 dplyr::select(-c(!!!group))
         } else if (element_row_grp_loc$location == "indented") {
