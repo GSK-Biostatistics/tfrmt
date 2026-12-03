@@ -1,6 +1,6 @@
 apply_col_plan <- function(data, col_selection, grp_lbl) {
     if (is.character(col_selection)) {
-        quo_col_selections <- purrr::map(col_selection, ~ char_as_quo(.x))
+        quo_col_selections <- purrr::map(col_selection, char_as_quo)
         col_selection <- do.call(vars, quo_col_selections)
     }
 
@@ -63,7 +63,7 @@ create_col_order <- function(data_names, columns, cp) {
             column_names <- purrr::map_chr(columns, rlang::as_label)
         }
 
-        col_selections <- c()
+        col_selections <- NULL
 
         for (cp_el_idx in seq_along(cp$dots)) {
             cp_el <- cp$dots[cp_el_idx]
@@ -95,7 +95,7 @@ create_col_order <- function(data_names, columns, cp) {
         }
     }
 
-    quo_col_selections <- purrr::map(col_selections, ~ char_as_quo(.x))
+    quo_col_selections <- purrr::map(col_selections, char_as_quo)
 
     do.call(vars, quo_col_selections)
 }
@@ -439,7 +439,7 @@ unite_df_to_data_names <- function(
         tidyr::unite(
             "original",
             -c(
-                tidyselect::starts_with(
+                starts_with(
                     "__tfrmt_new_name__"
                 ),
                 "subtraction_status"
@@ -448,7 +448,7 @@ unite_df_to_data_names <- function(
         ) %>%
         tidyr::unite(
             "new_name",
-            tidyselect::starts_with("__tfrmt_new_name__"),
+            starts_with("__tfrmt_new_name__"),
             sep = .tlang_delim
         ) %>%
         dplyr::mutate(
