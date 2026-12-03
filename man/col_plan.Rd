@@ -114,7 +114,7 @@ renaming_col_plan_ex2 <- col_plan(
 ## To one or more stub headers rename the corresponding group/label variables in the column plan.
 ## If multiple group variables exist, any of them can be renamed.
 ## Note: Multiple stub headers are only possible if the `row_grp_plan` label
-## location is set to "column". Otherwise, if more than one group/label column is renamed,
+## location is set to "column" or "mixed". Otherwise, if more than one group/label column is renamed,
 ## {tfrmt} will use the highest level group name available.
 
  renaming_group <- col_plan(

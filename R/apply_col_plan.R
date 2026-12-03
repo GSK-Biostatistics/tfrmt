@@ -40,17 +40,12 @@ create_stub_head <- function(
         if (length(nms_grps) > 0) {
             stub <- nms_grps
 
-            is_column_grp <- stub_vars %in% column_grps
-            group_chr <- purrr::map_chr(group, rlang::as_label)
-            if (
-                is_column_row_grp_loc(row_grp_plan_label_loc) &&
-                    !is.null(column_grps) &&
-                    !all(group_chr %in% column_grps)
-            ) {
+            if (identical(row_grp_plan_label_loc, "mixed")) {
                 # one label per column group, then one for the indented label column
+                is_column_grp <- stub_vars %in% column_grps
                 indented_no_empty <- setdiff(nms_grps[!is_column_grp], "")
                 stub <- c(nms_grps[is_column_grp], c(indented_no_empty, "")[1])
-            } else if (!is_column_row_grp_loc(row_grp_plan_label_loc)) {
+            } else if (!row_grp_loc_has_grp_cols(row_grp_plan_label_loc)) {
                 # only row_grp_plan "column"/"mixed" options get >1 stub label
                 stub_no_empty <- setdiff(stub, "")
                 stub <- c(stub_no_empty, "")[1]

@@ -15,7 +15,7 @@ apply_page_plan <- function(
     group,
     label,
     row_grp_plan_label_loc = "indented",
-    n_column_grps = length(group)
+    n_column_grps
 ) {
     # first apply page structures
     if (!rlang::is_empty(page_plan$struct_list)) {
@@ -75,7 +75,7 @@ apply_page_max_rows <- function(
     group,
     label,
     row_grp_plan_label_loc,
-    n_column_grps = length(group)
+    n_column_grps
 ) {
     # Ensure empty strings in grouping columns are treated as literal spaces
     # so pagination math doesn't break
@@ -111,8 +111,8 @@ apply_page_max_rows <- function(
         gtdefault = 1,
         spanning = n_grp_vars,
         indented = n_grp_vars,
-        column = ,
-        mixed = max(n_grp_vars - n_column_grps, 0),
+        column = 0,
+        mixed = n_grp_vars - n_column_grps,
         noprint = 0
     )
 
@@ -132,6 +132,11 @@ apply_page_max_rows <- function(
     tbl_list <- vector(mode = "list")
     i <- 1
 
+    # group labels only add rows when group values are combined into the label
+    adds_grp_lbl_rows <- !(length(group) == 0 ||
+        rlang::is_empty(label) ||
+        row_grp_plan_label_loc %in% c("gtdefault", "noprint", "column"))
+
     while (nrow(remain_dat) > 0) {
         # candidate row to consider adding to tbl
         next_dat <- remain_dat %>%
@@ -149,15 +154,7 @@ apply_page_max_rows <- function(
             all_summ_row <- numeric(0) # reset until current tbl is finished
         }
 
-        if (
-            length(group) == 0 ||
-                rlang::is_empty(label) ||
-                row_grp_plan_label_loc %in% c("gtdefault", "noprint") ||
-                (is_column_row_grp_loc(row_grp_plan_label_loc) &&
-                    n_column_grps >= length(group))
-        ) {
-            cur_dat_new <- dplyr::bind_rows(cur_dat, next_dat)
-        } else {
+        if (adds_grp_lbl_rows) {
             #  combine any grouping columns that need combining into label
             cur_dat_new <- dplyr::bind_rows(cur_dat, next_dat) %>%
                 combine_group_cols_mod(
@@ -166,6 +163,8 @@ apply_page_max_rows <- function(
                     row_grp_plan_label_loc,
                     n_column_grps
                 )
+        } else {
+            cur_dat_new <- dplyr::bind_rows(cur_dat, next_dat)
         }
 
         # if the table is within our limit, keep it
@@ -397,7 +396,7 @@ combine_group_cols_mod <- function(
     group,
     label,
     element_row_grp_loc = NULL,
-    n_column_grps = 0
+    n_column_grps
 ) {
     top_grouping <- group #used for splitting in case of spanning label
 
@@ -416,8 +415,9 @@ combine_group_cols_mod <- function(
 
     if (element_row_grp_loc == "spanning" && length(group) > 0) {
         group <- group[-1]
-    } else if (is_column_row_grp_loc(element_row_grp_loc)) {
-        group <- group[-seq_len(n_column_grps)]
+    } else if (identical(element_row_grp_loc, "mixed")) {
+        # column groups stay in their own columns; only indent the rest
+        group <- group[seq_along(group) > n_column_grps]
     }
 
     while (length(group) > 0 && !is.null(label)) {

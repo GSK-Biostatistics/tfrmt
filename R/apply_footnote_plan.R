@@ -104,7 +104,7 @@ apply_cells_stub <- function(gt, tfrmt, loc) {
         in_stub <- (
             #column row grp label (all stubs)
             (!is.null(tfrmt$row_grp_plan) &&
-                is_column_row_grp_loc(tfrmt$row_grp_plan$label_loc$location)) &&
+                row_grp_loc_has_grp_cols(tfrmt$row_grp_plan$label_loc$location)) &&
                 all(
                     loc$col %in%
                         purrr::map_chr(

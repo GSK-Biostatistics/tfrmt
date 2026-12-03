@@ -22,14 +22,17 @@ columns and combines the remaining group variables with the label variable
 in a single column, with sub-groups indented. The 'noprint' option allows
 the user to suppress group values from being printed. Finally, the
 'gtdefault' option allows users to use the 'gt' defaults for styling
-multiple group columns.}
+multiple group columns. Note that footnotes cannot yet be attached to
+group values printed in their own stub column ('column', or the
+\code{column_grps} of 'mixed').}
 
 \item{indent}{A string of the number of spaces you want to indent}
 
-\item{column_grps}{Required when \code{location = "mixed"}, and only used then. A
-character vector naming the group variables to print side-by-side in their
-own stub columns. These must be the leading (highest) levels of \code{group};
-every remaining group variable is indented with the label.}
+\item{column_grps}{Required when \code{location = "mixed"} and must be \code{NULL} for
+every other location. A character vector naming the group variables to
+print side-by-side in their own stub columns. These must be the leading
+(highest) levels of \code{group}, given in any order; every remaining group
+variable is indented with the label.}
 }
 \value{
 element_row_grp_loc object

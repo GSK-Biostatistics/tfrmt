@@ -154,16 +154,17 @@ apply_row_grp_lbl <- function(
     # check which group/label columns are available
 
     grps_avail <- eval_tidyselect_on_colvec(group, names(.data))
+    indented_grps <- row_grp_loc_indented_grps(
+        element_row_grp_loc,
+        as_vars(grps_avail)
+    )
 
     if (
         length(grps_avail) == 0 ||
             rlang::is_empty(label) ||
             element_row_grp_loc$location %in% c("gtdefault", "noprint") ||
-            (is_column_row_grp_loc(element_row_grp_loc$location) &&
-                !row_grp_loc_has_indented(
-                    element_row_grp_loc,
-                    as_vars(grps_avail)
-                ))
+            (row_grp_loc_has_grp_cols(element_row_grp_loc$location) &&
+                length(indented_grps) == 0)
     ) {
         add_ln_df <- .data
     } else {
@@ -283,22 +284,16 @@ combine_group_cols <- function(
             )
         )
 
-    if (is.null(element_row_grp_loc)) {
-        indent <- "  "
-    } else if (
-        element_row_grp_loc$location == "spanning" && length(group) > 0
+    indent <- element_row_grp_loc$indent %||% "  "
+
+    if (
+        identical(element_row_grp_loc$location, "spanning") && length(group) > 0
     ) {
         group <- group[-1]
-        indent <- element_row_grp_loc$indent
-    } else if (is_column_row_grp_loc(element_row_grp_loc$location)) {
+    } else if (identical(element_row_grp_loc$location, "mixed")) {
         # column groups stay in their own columns; only indent the rest
-        n_column_grps <- length(
-            row_grp_loc_column_grps(element_row_grp_loc, group)
-        )
-        group <- group[-seq_len(n_column_grps)]
-        indent <- element_row_grp_loc$indent
-    } else {
-        indent <- element_row_grp_loc$indent
+        indented_grps <- row_grp_loc_indented_grps(element_row_grp_loc, group)
+        group <- group[orig_group_names %in% indented_grps]
     }
 
     while (length(group) > 0 && !is.null(label)) {
@@ -400,27 +395,24 @@ combine_group_cols <- function(
 remove_grp_cols <- function(.data, element_row_grp_loc, group, label = NULL) {
     # check which group/label columns are available
     grps_avail <- eval_tidyselect_on_colvec(group, names(.data))
+    indented_grps <- row_grp_loc_indented_grps(
+        element_row_grp_loc,
+        as_vars(grps_avail)
+    )
 
     if (
         length(grps_avail) == 0 ||
             element_row_grp_loc$location == "gtdefault" ||
-            (is_column_row_grp_loc(element_row_grp_loc$location) &&
-                !row_grp_loc_has_indented(
-                    element_row_grp_loc,
-                    as_vars(grps_avail)
-                ))
+            (row_grp_loc_has_grp_cols(element_row_grp_loc$location) &&
+                length(indented_grps) == 0)
     ) {
         add_ln_df <- .data
     } else {
         group <- as_vars(grps_avail)
 
         # Either drop group columns ("no print"), or format them w/ label
-        if (is_column_row_grp_loc(element_row_grp_loc$location)) {
+        if (identical(element_row_grp_loc$location, "mixed")) {
             # drop the group columns that were folded into the label
-            indented_grps <- setdiff(
-                grps_avail,
-                row_grp_loc_column_grps(element_row_grp_loc, group)
-            )
             add_ln_df <- .data %>%
                 dplyr::select(-tidyselect::all_of(indented_grps))
         } else if (element_row_grp_loc$location == "noprint") {

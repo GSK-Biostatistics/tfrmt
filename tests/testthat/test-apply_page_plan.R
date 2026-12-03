@@ -1509,3 +1509,45 @@ test_that("apply_page_plan() max_rows counts indented groups for mixed location"
     expect_identical(out[[2]]$lbl, c("b", "  b_1"))
     expect_identical(names(out[[1]]), c("grp1", "lbl", "x", "..tfrmt_row_grp_lbl"))
 })
+
+test_that("apply_page_plan() page_structure splits by column group for mixed location", {
+    # nolint start: commas_linter
+    df <- tibble::tribble(
+        ~grp1 , ~grp2 , ~grp3 , ~lbl , ~ord , ~trt , ~param , ~value ,
+        "A"   , "a"   , "i"   , "l1" , 1    , "x"  , "n"    , 1      ,
+        "A"   , "b"   , "k"   , "l3" , 2    , "x"  , "n"    , 2      ,
+        "B"   , "c"   , "m"   , "l4" , 3    , "x"  , "n"    , 3
+    )
+    # nolint end
+
+    spec <- tfrmt(
+        group = c(grp1, grp2, grp3),
+        label = lbl,
+        column = trt,
+        param = param,
+        value = value,
+        sorting_cols = ord,
+        col_plan = col_plan(-ord),
+        body_plan = body_plan(
+            frmt_structure(frmt("x"))
+        ),
+        row_grp_plan = row_grp_plan(
+            label_loc = element_row_grp_loc("mixed", column_grps = "grp1")
+        ),
+        page_plan = page_plan(
+            page_structure(group_val = list(grp1 = ".default"))
+        )
+    )
+    out <- apply_tfrmt(df, spec, mock = FALSE)
+
+    expect_length(out, 2)
+    expect_identical(
+        out[[1]]$lbl,
+        c("a", "  i", "    l1", "b", "  k", "    l3")
+    )
+    expect_identical(out[[2]]$lbl, c("c", "  m", "    l4"))
+    expect_identical(
+        names(out[[2]]),
+        c("grp1", "lbl", "x", "..tfrmt_row_grp_lbl")
+    )
+})

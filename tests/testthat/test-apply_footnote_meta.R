@@ -761,3 +761,58 @@ test_that("If 1 group/column var, can pass an unnamed vector", {
         ))
     )
 })
+
+test_that("footnotes on indented groups and labels with mixed location", {
+    # nolint start: commas_linter
+    df <- tibble::tribble(
+        ~grp1 , ~grp2 , ~lbl  , ~ord , ~trt , ~param , ~value ,
+        "A"   , "a"   , "a_1" , 1    , "x"  , "n"    , 1      ,
+        "A"   , "b"   , "b_1" , 2    , "x"  , "n"    , 2      ,
+        "B"   , "c"   , "c_1" , 3    , "x"  , "n"    , 3
+    )
+    # nolint end
+
+    spec <- tfrmt(
+        group = c(grp1, grp2),
+        label = lbl,
+        column = trt,
+        param = param,
+        value = value,
+        sorting_cols = ord,
+        col_plan = col_plan(-ord),
+        body_plan = body_plan(
+            frmt_structure(frmt("x"))
+        ),
+        row_grp_plan = row_grp_plan(
+            label_loc = element_row_grp_loc("mixed", column_grps = "grp1")
+        ),
+        footnote_plan = footnote_plan(
+            footnote_structure("indented group", group_val = list(grp2 = "b")),
+            footnote_structure("label", label_val = "c_1"),
+            marks = "numbers"
+        )
+    )
+
+    # both land in the label column: the grp2 "b" header row and the c_1 row
+    expect_identical(
+        attr(apply_tfrmt(df, spec, mock = FALSE), ".footnote_locs"),
+        list(
+            list(
+                "col" = "lbl",
+                "spanning" = FALSE,
+                "row" = 3L,
+                "note" = "indented group"
+            ),
+            list(
+                "col" = "lbl",
+                "spanning" = FALSE,
+                "row" = 6L,
+                "note" = "label"
+            )
+        )
+    )
+
+    gt_fn <- print_to_gt(spec, df)[["_footnotes"]]
+    expect_identical(gt_fn$locname, c("stub", "stub"))
+    expect_identical(gt_fn$rownum, c(3L, 6L))
+})

@@ -159,17 +159,19 @@ check_row_grp_loc_grps <- function(x) {
         )
     }
 
-    column_grps <- row_grp_loc_column_grps(label_loc, x$group)
-    if (!identical(column_grps, group_as_char[seq_along(column_grps)])) {
+    # column groups must all come before the first indented group
+    first_indented <- which(!group_as_char %in% label_loc$column_grps)[1]
+    nested_grps <- group_as_char[
+        group_as_char %in% label_loc$column_grps &
+            seq_along(group_as_char) > first_indented
+    ]
+    if (length(nested_grps) > 0) {
         rlang::abort(
             paste0(
                 "`column_grps` must be the leading levels of `group` (",
                 toString(group_as_char),
                 "). Column group(s) nested under an indented group: ",
-                toString(setdiff(
-                    column_grps,
-                    group_as_char[seq_along(column_grps)]
-                ))
+                toString(nested_grps)
             ),
             class = "_tfrmt_invalid_row_grp_loc_grps"
         )
@@ -276,7 +278,7 @@ check_col_style_row_grp_consistency <- function(x) {
         r_grp_plan_col_loc <- x$row_grp_plan$label_loc$location
 
         # group variables that keep their own column in the output
-        if (is_column_row_grp_loc(r_grp_plan_col_loc)) {
+        if (row_grp_loc_has_grp_cols(r_grp_plan_col_loc)) {
             grp_has_col <- group_as_char %in%
                 row_grp_loc_column_grps(x$row_grp_plan$label_loc, x$group)
         } else {
@@ -291,7 +293,7 @@ check_col_style_row_grp_consistency <- function(x) {
 
             if (any(grp_in_cap & !grp_has_col)) {
                 is_invalid_plan <- TRUE
-                invalid_groups <- group_as_char[grp_in_cap]
+                invalid_groups <- group_as_char[grp_in_cap & !grp_has_col]
                 is_invalid_plan_message <- c(
                     is_invalid_plan_message,
                     paste0(

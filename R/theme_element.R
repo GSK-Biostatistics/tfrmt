@@ -12,12 +12,15 @@
 #'  in a single column, with sub-groups indented. The 'noprint' option allows
 #'  the user to suppress group values from being printed. Finally, the
 #'  'gtdefault' option allows users to use the 'gt' defaults for styling
-#'  multiple group columns.
+#'  multiple group columns. Note that footnotes cannot yet be attached to
+#'  group values printed in their own stub column ('column', or the
+#'  `column_grps` of 'mixed').
 #' @param indent A string of the number of spaces you want to indent
-#' @param column_grps Required when `location = "mixed"`, and only used then. A
-#'  character vector naming the group variables to print side-by-side in their
-#'  own stub columns. These must be the leading (highest) levels of `group`;
-#'  every remaining group variable is indented with the label.
+#' @param column_grps Required when `location = "mixed"` and must be `NULL` for
+#'  every other location. A character vector naming the group variables to
+#'  print side-by-side in their own stub columns. These must be the leading
+#'  (highest) levels of `group`, given in any order; every remaining group
+#'  variable is indented with the label.
 #'
 #' @seealso [row_grp_plan()] for more details on how to group row group
 #'  structures, [row_grp_structure()] for more details on how to specify row
@@ -90,11 +93,17 @@ element_row_grp_loc <- function(
     location <- match.arg(location)
 
     if (location == "mixed" && is.null(column_grps)) {
-        stop("`column_grps` must be supplied when `location = \"mixed\"`")
+        rlang::abort(
+            "`column_grps` must be supplied when `location = \"mixed\"`",
+            class = "_tfrmt_invalid_row_grp_loc_grps"
+        )
     }
 
     if (location != "mixed" && !is.null(column_grps)) {
-        stop("`column_grps` can only be used when `location = \"mixed\"`")
+        rlang::abort(
+            "`column_grps` can only be used when `location = \"mixed\"`",
+            class = "_tfrmt_invalid_row_grp_loc_grps"
+        )
     }
 
     if (
@@ -104,7 +113,10 @@ element_row_grp_loc <- function(
                 anyNA(column_grps) ||
                 !all(nzchar(column_grps)))
     ) {
-        stop("`column_grps` must be a character vector of group variable names")
+        rlang::abort(
+            "`column_grps` must be a character vector of group variable names",
+            class = "_tfrmt_invalid_row_grp_loc_grps"
+        )
     }
 
     structure(
@@ -124,12 +136,13 @@ is_element_row_grp_loc <- function(x) {
 #' Does the row group location print group variables in their own stub columns?
 #'
 #' True for "column" (every group variable) and "mixed" (the leading
-#' `column_grps`).
+#' `column_grps`). Takes the location string rather than the element because
+#' the page plan functions only receive the string.
 #'
 #' @param location row group location string, e.g. `label_loc$location`
 #'
 #' @noRd
-is_column_row_grp_loc <- function(location) {
+row_grp_loc_has_grp_cols <- function(location) {
     length(location) == 1 && location %in% c("column", "mixed")
 }
 
@@ -152,13 +165,20 @@ row_grp_loc_column_grps <- function(element_row_grp_loc, group) {
     )
 }
 
-#' Does the "mixed" location fold any group variables into the label column?
+#' Get the group variables the "mixed" location folds into the label column
 #'
+#' @param element_row_grp_loc element_row_grp_loc object
+#' @param group symbolic list of grouping
+#'
+#' @return character vector of group variable names: those not in
+#'   `column_grps` for "mixed", and empty otherwise
 #' @noRd
-row_grp_loc_has_indented <- function(element_row_grp_loc, group) {
-    identical(element_row_grp_loc$location, "mixed") &&
-        length(row_grp_loc_column_grps(element_row_grp_loc, group)) <
-            length(group)
+row_grp_loc_indented_grps <- function(element_row_grp_loc, group) {
+    if (!identical(element_row_grp_loc$location, "mixed")) {
+        return(character(0))
+    }
+    group_chr <- unname(purrr::map_chr(group, rlang::as_label))
+    setdiff(group_chr, element_row_grp_loc$column_grps)
 }
 
 

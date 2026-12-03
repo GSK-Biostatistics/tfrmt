@@ -840,19 +840,22 @@ test_that("json col_plan span_structure roundtrip with parentheses in column nam
 })
 
 test_that("element_row_grp_loc() mixed location round trips through JSON", {
-    spec <- tfrmt(
-        group = c(grp1, grp2, grp3),
-        label = lbl,
-        row_grp_plan = row_grp_plan(
-            label_loc = element_row_grp_loc(
-                "mixed",
-                column_grps = c("grp1", "grp2")
+    # one column group (a JSON scalar) and two (a JSON array)
+    for (column_grps in list("grp1", c("grp1", "grp2"))) {
+        spec <- tfrmt(
+            group = c(grp1, grp2, grp3),
+            label = lbl,
+            row_grp_plan = row_grp_plan(
+                label_loc = element_row_grp_loc(
+                    "mixed",
+                    column_grps = column_grps
+                )
             )
         )
-    )
 
-    spec |>
-        tfrmt_to_json() |>
-        json_to_tfrmt(json = _) |>
-        expect_equal(spec, ignore_attr = TRUE)
+        spec |>
+            tfrmt_to_json() |>
+            json_to_tfrmt(json = _) |>
+            expect_equal(spec, ignore_attr = TRUE)
+    }
 })

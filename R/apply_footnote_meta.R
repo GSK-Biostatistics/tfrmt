@@ -226,16 +226,15 @@ get_row_loc <- function(
                 length() ==
                 0
 
-            # "mixed" location folds some groups into the label column
-            column_grps <- row_grp_loc_column_grps(element_row_grp_loc, group)
+            # "mixed" location folds the non-column groups into the label column
             fn_grps <- if (is.null(names(loc_info$group_val))) {
                 group_str[seq_along(loc_info$group_val)]
             } else {
                 intersect(group_str, names(loc_info$group_val))
             }
-            in_indented_grp <- is_column_row_grp_loc(row_grp) &&
-                length(fn_grps) > 0 &&
-                !utils::tail(fn_grps, 1) %in% column_grps
+            in_indented_grp <- length(fn_grps) > 0 &&
+                utils::tail(fn_grps, 1) %in%
+                    row_grp_loc_indented_grps(element_row_grp_loc, group)
 
             #Will the footnote be in the label column
             lb_col_test <- !is.null(loc_info$label_val) | #label level so in label col
@@ -322,7 +321,7 @@ get_row_loc <- function(
                     lowest_grp,
                     col_info$col
                 )
-            } else if (is_column_row_grp_loc(row_grp)) {
+            } else if (row_grp_loc_has_grp_cols(row_grp)) {
                 filter_expr <- expr_to_filter(group, loc_info$group_val) %>%
                     rlang::parse_expr()
                 col_info$row <- .data %>%
