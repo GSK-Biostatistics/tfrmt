@@ -987,14 +987,15 @@ test_that("spanner_runs() makes one spanner per run of columns under the same pa
     runs <- spanner_runs(col_names)
 
     # deepest level first; "NA" labels get no spanner
-    expect_identical(runs$value, c("95 % CI", "95 % CI", "Group 1", "Group 2"))
+    expect_identical(runs$level, c(2L, 2L, 1L, 1L))
+    expect_identical(runs$label, c("95 % CI", "95 % CI", "Group 1", "Group 2"))
     expect_identical(
         runs$set,
         list(col_names[3:4], col_names[6:7], col_names[2:4], col_names[5:7])
     )
     # first spanner with a label keeps the label as its id
     expect_identical(runs$id[c(1, 3, 4)], c("95 % CI", "Group 1", "Group 2"))
-    expect_identical(runs$id[2], paste0("95 % CI", .spanner_id_sep, "2"))
+    expect_identical(runs$id[2], paste0("95 % CI", .spanner_id_sep, "1"))
 
     # a non-spanning column between columns with the same spanner splits it
     split_names <- c(
@@ -1003,8 +1004,21 @@ test_that("spanner_runs() makes one spanner per run of columns under the same pa
         paste("Group 1", "n", sep = d)
     )
     split_runs <- spanner_runs(split_names)
-    expect_identical(split_runs$value, c("Group 1", "Group 1"))
+    expect_identical(split_runs$label, c("Group 1", "Group 1"))
     expect_identical(split_runs$set, list(split_names[1], split_names[3]))
+
+    # the same label under an "NA" parent and a real parent
+    na_parent_names <- c(
+        paste("NA", "95 % CI", "LL", sep = d),
+        paste("NA", "95 % CI", "UL", sep = d),
+        paste("Group 1", "95 % CI", "LL", sep = d)
+    )
+    na_parent_runs <- spanner_runs(na_parent_names)
+    expect_identical(na_parent_runs$label, c("95 % CI", "95 % CI", "Group 1"))
+    expect_identical(
+        na_parent_runs$set,
+        list(na_parent_names[1:2], na_parent_names[3], na_parent_names[3])
+    )
 
     # no spanning columns
     expect_identical(nrow(spanner_runs(c("lbl", "N", "n"))), 0L)
@@ -1016,17 +1030,19 @@ test_that("print_to_gt() keeps column order with repeated spanner labels", {
         lbl = c("Test 1", "Test 2"),
         tibble::tribble(
             ~grp      , ~ci       , ~stat      , ~param ,
-            "Group 1" , NA        , "Estimate" , "est"  ,
             "Group 1" , "95 % CI" , "LL"       , "ll"   ,
             "Group 1" , "95 % CI" , "UL"       , "ul"   ,
-            "Group 2" , NA        , "Estimate" , "est"  ,
+            "Group 1" , NA        , "Estimate" , "est"  ,
             "Group 2" , "95 % CI" , "LL"       , "ll"   ,
-            "Group 2" , "95 % CI" , "UL"       , "ul"
+            "Group 2" , "95 % CI" , "UL"       , "ul"   ,
+            "Group 2" , NA        , "Estimate" , "est"
         )
     ) %>%
         dplyr::mutate(value = seq_len(dplyr::n()))
     # nolint end
 
+    # CI columns first in each group: when the CI spanners were merged, this
+    # both reordered the columns and drew each group spanner twice
     sample_tfrmt <- tfrmt(
         label = lbl,
         column = c(grp, ci, stat),
@@ -1041,41 +1057,67 @@ test_that("print_to_gt() keeps column order with repeated spanner labels", {
         ),
         col_plan = col_plan(
             lbl,
-            span_structure(grp = "Group 1", stat = Estimate),
             span_structure(grp = "Group 1", ci = "95 % CI", stat = c(LL, UL)),
-            span_structure(grp = "Group 2", stat = Estimate),
-            span_structure(grp = "Group 2", ci = "95 % CI", stat = c(LL, UL))
+            span_structure(grp = "Group 1", stat = Estimate),
+            span_structure(grp = "Group 2", ci = "95 % CI", stat = c(LL, UL)),
+            span_structure(grp = "Group 2", stat = Estimate)
         )
     )
 
     gt_out <- print_to_gt(sample_tfrmt, sample_df)
 
-    # columns are not gathered under a single "95 % CI" spanner
     d <- .tlang_delim
+    vars <- setdiff(gt_out[["_boxhead"]]$var, "..tfrmt_row_grp_lbl")
     expect_identical(
-        setdiff(gt_out[["_boxhead"]]$var, "..tfrmt_row_grp_lbl"),
+        vars,
         c(
             "lbl",
-            paste("Group 1", "NA", "Estimate", sep = d),
             paste("Group 1", "95 % CI", "LL", sep = d),
             paste("Group 1", "95 % CI", "UL", sep = d),
-            paste("Group 2", "NA", "Estimate", sep = d),
+            paste("Group 1", "NA", "Estimate", sep = d),
             paste("Group 2", "95 % CI", "LL", sep = d),
-            paste("Group 2", "95 % CI", "UL", sep = d)
+            paste("Group 2", "95 % CI", "UL", sep = d),
+            paste("Group 2", "NA", "Estimate", sep = d)
         )
     )
 
     spanners <- gt_out[["_spanners"]]
-    ci_spanners <- spanners[
-        purrr::map_chr(spanners$spanner_label, as.character) == "95 % CI",
-    ]
-    expect_identical(nrow(ci_spanners), 2L)
+    spanner_labels <- purrr::map_chr(spanners$spanner_label, as.character)
     expect_identical(
-        ci_spanners$vars,
-        list(
-            paste("Group 1", "95 % CI", c("LL", "UL"), sep = d),
-            paste("Group 2", "95 % CI", c("LL", "UL"), sep = d)
-        )
+        spanner_labels,
+        c("95 % CI", "95 % CI", "Group 1", "Group 2")
     )
-    expect_false(any(spanners$gather))
+    expect_identical(spanners$spanner_level, c(1L, 1L, 2L, 2L))
+    # every spanner covers adjacent columns, so no parent is drawn twice
+    expect_true(all(purrr::map_lgl(
+        spanners$vars,
+        ~ all(diff(match(.x, vars)) == 1)
+    )))
+})
+
+test_that("print_to_gt() handles spanner labels matching a column or containing newlines", {
+    sample_df <- tibble::tribble(
+        ~lbl, ~grp, ~stat, ~param, ~value,
+        "x", "lbl", "n", "n", 1,
+        "x", "lbl", "pct", "pct", 2,
+        "x", "Placebo\n(N=86)", "n", "n", 3
+    )
+    sample_tfrmt <- tfrmt(
+        label = lbl,
+        column = c(grp, stat),
+        param = param,
+        value = value,
+        body_plan = body_plan(frmt_structure(frmt("xx")))
+    )
+
+    gt_out <- print_to_gt(sample_tfrmt, sample_df)
+
+    # a spanner labelled like the "lbl" column needs its own id
+    expect_identical(
+        gt_out[["_spanners"]]$spanner_id,
+        c(paste0("lbl", .spanner_id_sep, "1"), "Placebo\n(N=86)")
+    )
+    # lowest level labels drop the spanning labels, even with a "\n" in them
+    col_labels <- purrr::map_chr(gt_out[["_boxhead"]]$column_label, as.character)
+    expect_identical(col_labels[1:4], c("lbl", "n", "pct", "n"))
 })

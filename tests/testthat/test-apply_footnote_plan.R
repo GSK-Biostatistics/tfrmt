@@ -271,6 +271,12 @@ test_that("applying footnote plan", {
         list(list(
             col = "Treatment column",
             spanning = TRUE,
+            span_cols = paste(
+                "Treatment column",
+                c("Placebo", "Treatment"),
+                sep = .tlang_delim
+            ),
+            span_level = 1L,
             note = "Test foontote 3"
         ))
     )
@@ -530,44 +536,144 @@ test_that("Check footnote order option works as expected", {
     expect_identical(current_order_opt, "marks_last")
 })
 
-test_that("footnotes on a repeated spanner label attach to every spanner", {
-    d <- .tlang_delim
-    gt_start <- tibble::tibble(
+test_that("footnotes on a spanning label only attach to the spanners column_val selects", {
+    # spanner id(s) each footnote was attached to, by footnote text
+    footnote_targets <- function(gt_out) {
+        fn <- gt_out$`_footnotes`
+        fn <- fn[fn$locname == "columns_groups", ]
+        split(fn$grpname, purrr::map_chr(fn$footnotes, ~ as.character(.x[[1]])))
+    }
+    sep <- .spanner_id_sep
+
+    # same label under two parents
+    # nolint start: commas_linter
+    sample_df <- tidyr::crossing(
         lbl = "Test 1",
-        !!paste("Group 1", "95 % CI", "LL", sep = d) := "1",
-        !!paste("Group 1", "95 % CI", "UL", sep = d) := "2",
-        !!paste("Group 2", "95 % CI", "LL", sep = d) := "3",
-        !!paste("Group 2", "95 % CI", "UL", sep = d) := "4"
+        tibble::tribble(
+            ~grp      , ~ci       , ~stat      , ~param ,
+            "Group 1" , "95 % CI" , "LL"       , "ll"   ,
+            "Group 1" , "95 % CI" , "UL"       , "ul"   ,
+            "Group 1" , NA        , "Estimate" , "est"  ,
+            "Group 2" , "95 % CI" , "LL"       , "ll"   ,
+            "Group 2" , "95 % CI" , "UL"       , "ul"   ,
+            "Group 2" , NA        , "Estimate" , "est"
+        )
     ) %>%
-        gt::gt(rowname_col = "lbl") %>%
-        format_gt_column_labels(.data = .[["_data"]])
+        dplyr::mutate(value = seq_len(dplyr::n()))
+    # nolint end
 
     sample_tfrmt <- tfrmt(
         label = lbl,
         column = c(grp, ci, stat),
         param = param,
         value = value,
+        body_plan = body_plan(frmt_structure(frmt("xx"))),
+        col_plan = col_plan(
+            lbl,
+            span_structure(grp = "Group 1", ci = "95 % CI", stat = c(LL, UL)),
+            span_structure(grp = "Group 1", stat = Estimate),
+            span_structure(grp = "Group 2", ci = "95 % CI", stat = c(LL, UL)),
+            span_structure(grp = "Group 2", stat = Estimate)
+        ),
         footnote_plan = footnote_plan(
             footnote_structure(
-                "Wald confidence interval",
-                column_val = list(ci = "95 % CI")
-            )
+                "G1 CI",
+                column_val = list(grp = "Group 1", ci = "95 % CI")
+            ),
+            footnote_structure("All CI", column_val = list(ci = "95 % CI")),
+            footnote_structure("G2", column_val = list(grp = "Group 2"))
         )
     )
 
-    gt_out <- apply_footnote_plan(
-        gt_start,
-        sample_tfrmt,
-        list(list(
-            col = "95 % CI",
-            spanning = TRUE,
-            note = "Wald confidence interval"
-        ))
+    targets <- footnote_targets(print_to_gt(sample_tfrmt, sample_df))
+    expect_identical(targets$`G1 CI`, "95 % CI")
+    expect_identical(targets$`All CI`, c("95 % CI", paste0("95 % CI", sep, "1")))
+    expect_identical(targets$G2, "Group 2")
+
+    # same label nested under itself: the footnote's level decides the spanner
+    nested_df <- tibble::tribble(
+        ~lbl, ~grp, ~sub, ~stat, ~param, ~value,
+        "x", "Placebo", "Placebo", "n", "n", 1,
+        "x", "Placebo", "Other", "n", "n", 2,
+        "x", "Trt", "Placebo", "n", "n", 3
+    )
+    nested_tfrmt <- tfrmt(
+        label = lbl,
+        column = c(grp, sub, stat),
+        param = param,
+        value = value,
+        body_plan = body_plan(frmt_structure(frmt("xx"))),
+        footnote_plan = footnote_plan(
+            footnote_structure("sub", column_val = list(sub = "Placebo")),
+            footnote_structure("grp", column_val = list(grp = "Placebo"))
+        )
     )
 
-    footnote_ids <- gt_out$`_footnotes`$grpname
-    expect_identical(
-        sort(footnote_ids),
-        sort(c("95 % CI", paste0("95 % CI", .spanner_id_sep, "2")))
+    targets <- footnote_targets(print_to_gt(nested_tfrmt, nested_df))
+    # lower level spanners are added (and so numbered) first
+    expect_identical(targets$sub, c("Placebo", paste0("Placebo", sep, "1")))
+    expect_identical(targets$grp, paste0("Placebo", sep, "2"))
+
+    # two values renamed to one spanner label: a footnote on either value
+    # still reaches the shared spanner
+    renamed_df <- tibble::tribble(
+        ~lbl, ~grp, ~stat, ~param, ~value,
+        "x", "Trt A", "n", "n", 1,
+        "x", "Trt A", "pct", "pct", 2,
+        "x", "Trt B", "n", "n", 3,
+        "x", "Trt B", "pct", "pct", 4
     )
+    renamed_tfrmt <- tfrmt(
+        label = lbl,
+        column = c(grp, stat),
+        param = param,
+        value = value,
+        body_plan = body_plan(frmt_structure(frmt("xx"))),
+        col_plan = col_plan(
+            lbl,
+            span_structure(grp = c(Active = "Trt A"), stat = n),
+            span_structure(grp = c(Active = "Trt B"), stat = pct)
+        ),
+        footnote_plan = footnote_plan(
+            footnote_structure("Trt A", column_val = list(grp = "Trt A"))
+        )
+    )
+
+    targets <- footnote_targets(print_to_gt(renamed_tfrmt, renamed_df))
+    expect_identical(targets$`Trt A`, c("Active", "Trt A"))
+})
+
+test_that("a spanning footnote that matches no spanner warns", {
+    gt_start <- tibble::tibble(
+        lbl = "Test 1",
+        !!paste("Group 1", "N", sep = .tlang_delim) := "1"
+    ) %>%
+        gt::gt(rowname_col = "lbl") %>%
+        format_gt_column_labels(.data = .[["_data"]])
+
+    sample_tfrmt <- tfrmt(
+        label = lbl,
+        column = c(grp, stat),
+        param = param,
+        value = value,
+        footnote_plan = footnote_plan(
+            footnote_structure("Missing", column_val = list(grp = "Group 2"))
+        )
+    )
+
+    expect_warning(
+        gt_out <- apply_footnote_plan(
+            gt_start,
+            sample_tfrmt,
+            list(list(
+                col = "Group 2",
+                spanning = TRUE,
+                span_cols = paste("Group 2", "N", sep = .tlang_delim),
+                span_level = 1L,
+                note = "Missing"
+            ))
+        ),
+        "No spanning column label found for the footnote \"Missing\""
+    )
+    expect_identical(nrow(gt_out$`_footnotes`), 0L)
 })

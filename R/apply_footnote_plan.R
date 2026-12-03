@@ -81,11 +81,28 @@ apply_cells_column_labels <- function(gt, loc) {
 apply_cells_column_spanners <- function(gt, loc) {
     # check row is empty - therefore a column footnote
     if (!is.null(loc) && is.null(loc$row) && loc$spanning) {
+        # rebuild the spanners (and their ids) from the column names, as
+        # format_gt_column_labels() did
+        spanners <- spanner_runs(names(gt[["_data"]]))
+        # spanners with the footnote's label, at the footnote's level, over a
+        # column its column_val selects (e.g. only the "95 % CI" under
+        # "Group 1" when the footnote names that group)
+        is_target <- spanners$level == loc$span_level &
+            spanners$label %in% loc$col &
+            purrr::map_lgl(spanners$set, ~ any(.x %in% loc$span_cols))
+        if (!any(is_target)) {
+            warning(paste0(
+                "No spanning column label found for the footnote \"",
+                loc$note,
+                "\", so it was not added"
+            ))
+            return(gt)
+        }
         gt <- gt %>%
             gt::tab_footnote(
                 footnote = loc$note,
                 locations = gt::cells_column_spanners(
-                    spanners = spanner_ids_for_label(gt, loc$col)
+                    spanners = spanners$id[is_target]
                 )
             )
     }
