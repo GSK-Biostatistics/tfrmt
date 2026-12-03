@@ -11,7 +11,7 @@
 * Robustly check that all required inputs (column, param, and value) are supplied to prevent unhelpful errors during table printing (#660).
 * `span_structure()` now gives clear errors for invalid input: calling it with no arguments, giving a span an empty value (e.g. `""` or `c()`), or nesting a `span_structure()` inside another one (#639).
 * Error messages for invalid entries in `col_plan()` and `span_structure()` have been reworded to be clearer.
-* Spanning labels that repeat under different parent spanners (e.g. a "95 % CI" spanner under each treatment) are now separate spanners. Previously every spanner with the same label was merged into one, which reordered the columns and could show parent spanners twice. Columns that share a spanning label but are not next to each other also get separate spanners and keep their `col_plan()` order. A footnote on a spanning label is attached only to the spanners with that label that match its `column_val`. In the gt output, the first spanner with a label keeps the label as its id and the others get a suffixed id, so `gt::cells_column_spanners("<label>")` refers only to the first (#NNN).
+* The same spanning label can now be used in more than one place (e.g. a "95 % CI" spanner under each treatment) without columns being reordered or parent spanners repeated. Footnotes on these spanners follow `column_val`, so they can target a single one (#637).
 
 # tfrmt 0.4.0
 
