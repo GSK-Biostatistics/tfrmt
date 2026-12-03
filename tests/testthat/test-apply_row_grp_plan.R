@@ -1610,7 +1610,7 @@ test_that("mixed location folds the non-column groups into the label column", {
         mk_tfrmt(element_row_grp_loc("column")),
         mock = FALSE
     )
-    expect_identical(names(out), c("grp1", "grp2", "lbl", "x"))
+    expect_named(out, c("grp1", "grp2", "lbl", "x"))
     expect_false(any(startsWith(out$lbl, " ")))
 })
 
@@ -1683,7 +1683,7 @@ test_that("mixed location splits three groups at column_grps", {
 
     # one column group: grp2 and grp3 are indented with the label
     out <- apply_tfrmt(df, mk_tfrmt("grp1"), mock = FALSE)
-    expect_identical(names(out), c("grp1", "lbl", "x", "..tfrmt_row_grp_lbl"))
+    expect_named(out, c("grp1", "lbl", "x", "..tfrmt_row_grp_lbl"))
     expect_identical(
         out$lbl,
         c(
@@ -1694,8 +1694,8 @@ test_that("mixed location splits three groups at column_grps", {
 
     # two column groups: only grp3 is indented with the label
     out <- apply_tfrmt(df, mk_tfrmt(c("grp1", "grp2")), mock = FALSE)
-    expect_identical(
-        names(out),
+    expect_named(
+        out,
         c("grp1", "grp2", "lbl", "x", "..tfrmt_row_grp_lbl")
     )
     expect_identical(

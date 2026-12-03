@@ -1507,7 +1507,7 @@ test_that("apply_page_plan() max_rows counts indented groups for mixed location"
     expect_length(out, 2)
     expect_identical(out[[1]]$lbl, c("a", "  a_1", "  a_2"))
     expect_identical(out[[2]]$lbl, c("b", "  b_1"))
-    expect_identical(names(out[[1]]), c("grp1", "lbl", "x", "..tfrmt_row_grp_lbl"))
+    expect_named(out[[1]], c("grp1", "lbl", "x", "..tfrmt_row_grp_lbl"))
 })
 
 test_that("apply_page_plan() page_structure splits by column group for mixed location", {
@@ -1546,8 +1546,8 @@ test_that("apply_page_plan() page_structure splits by column group for mixed loc
         c("a", "  i", "    l1", "b", "  k", "    l3")
     )
     expect_identical(out[[2]]$lbl, c("c", "  m", "    l4"))
-    expect_identical(
-        names(out[[2]]),
+    expect_named(
+        out[[2]],
         c("grp1", "lbl", "x", "..tfrmt_row_grp_lbl")
     )
 })
