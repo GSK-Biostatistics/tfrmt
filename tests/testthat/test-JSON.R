@@ -839,15 +839,14 @@ test_that("json col_plan span_structure roundtrip with parentheses in column nam
         expect_equal(span_parenthesis, ignore_attr = TRUE)
 })
 
-test_that("element_row_grp_loc() column_grps/indented_grps round trip through JSON", {
+test_that("element_row_grp_loc() mixed location round trips through JSON", {
     spec <- tfrmt(
         group = c(grp1, grp2, grp3),
         label = lbl,
         row_grp_plan = row_grp_plan(
             label_loc = element_row_grp_loc(
-                "column",
-                column_grps = "grp1",
-                indented_grps = c("grp2", "grp3")
+                "mixed",
+                column_grps = c("grp1", "grp2")
             )
         )
     )

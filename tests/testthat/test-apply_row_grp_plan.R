@@ -1553,7 +1553,7 @@ test_that("Check apply_row_grp_lbl - expect error when NA in label column", {
     )
 })
 
-test_that("column location can fold some groups into the label column", {
+test_that("mixed location folds the non-column groups into the label column", {
     # nolint start: commas_linter
     df <- tibble::tribble(
         ~grp1 , ~grp2 , ~lbl  , ~ord , ~trt , ~param , ~value ,
@@ -1593,26 +1593,18 @@ test_that("column location can fold some groups into the label column", {
     )
     # nolint end
 
-    # supplying either argument, or both, gives the same result
-    label_locs <- list(
-        element_row_grp_loc("column", column_grps = "grp1"),
-        element_row_grp_loc("column", indented_grps = "grp2"),
-        element_row_grp_loc(
-            "column",
-            column_grps = "grp1",
-            indented_grps = "grp2"
-        )
+    out <- apply_tfrmt(
+        df,
+        mk_tfrmt(element_row_grp_loc("mixed", column_grps = "grp1")),
+        mock = FALSE
     )
-    for (label_loc in label_locs) {
-        out <- apply_tfrmt(df, mk_tfrmt(label_loc), mock = FALSE)
-        expect_equal(
-            dplyr::ungroup(out),
-            expected,
-            ignore_attr = TRUE
-        )
-    }
+    expect_equal(
+        dplyr::ungroup(out),
+        expected,
+        ignore_attr = TRUE
+    )
 
-    # default "column" keeps every group in its own column
+    # "column" keeps every group in its own column
     out <- apply_tfrmt(
         df,
         mk_tfrmt(element_row_grp_loc("column")),
@@ -1622,7 +1614,7 @@ test_that("column location can fold some groups into the label column", {
     expect_false(any(startsWith(out$lbl, " ")))
 })
 
-test_that("column location with indented groups renders a two-column stub in gt", {
+test_that("mixed location renders a two-column stub in gt", {
     # nolint start: commas_linter
     df <- tibble::tribble(
         ~grp1 , ~grp2 , ~lbl  , ~trt , ~param , ~value ,
@@ -1641,7 +1633,7 @@ test_that("column location with indented groups renders a two-column stub in gt"
             frmt_structure(frmt("x"))
         ),
         row_grp_plan = row_grp_plan(
-            label_loc = element_row_grp_loc("column", column_grps = "grp1")
+            label_loc = element_row_grp_loc("mixed", column_grps = "grp1")
         ),
         col_plan = col_plan(Group = grp1, Label = lbl, everything())
     ) %>%

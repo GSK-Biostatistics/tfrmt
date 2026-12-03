@@ -758,7 +758,7 @@ test_that("create_stub_head() gives one label per column group plus the label co
             ),
             group = rlang::quos(grp1, grp2),
             label = rlang::quo(lbl),
-            row_grp_plan_label_loc = "column",
+            row_grp_plan_label_loc = "mixed",
             column_grps = "grp1"
         ),
         c("Group1", "Group2")
@@ -769,7 +769,7 @@ test_that("create_stub_head() gives one label per column group plus the label co
             col_plan_vars = rlang::quos(Group1 = grp1, grp2, Label = lbl, `1`),
             group = rlang::quos(grp1, grp2),
             label = rlang::quo(lbl),
-            row_grp_plan_label_loc = "column",
+            row_grp_plan_label_loc = "mixed",
             column_grps = "grp1"
         ),
         c("Group1", "Label")

@@ -278,22 +278,24 @@ test_that("Error message for invalid col_style_structure includes group details"
     )
 })
 
-test_that("element_row_grp_loc() validates column_grps/indented_grps", {
+test_that("element_row_grp_loc() validates column_grps", {
     expect_error(
         element_row_grp_loc("indented", column_grps = "grp1"),
-        "can only be used when `location = \"column\"`",
+        "can only be used when `location = \"mixed\"`",
         fixed = TRUE
     )
     expect_error(
-        element_row_grp_loc(
-            "column",
-            column_grps = "grp1",
-            indented_grps = "grp1"
-        ),
-        "cannot be in both"
+        element_row_grp_loc("column", column_grps = "grp1"),
+        "can only be used when `location = \"mixed\"`",
+        fixed = TRUE
     )
     expect_error(
-        element_row_grp_loc("column", indented_grps = 2),
+        element_row_grp_loc("mixed"),
+        "`column_grps` must be supplied",
+        fixed = TRUE
+    )
+    expect_error(
+        element_row_grp_loc("mixed", column_grps = 2),
         "must be a character vector"
     )
 
@@ -307,36 +309,33 @@ test_that("element_row_grp_loc() validates column_grps/indented_grps", {
     }
 
     expect_error(
-        mk_tfrmt(element_row_grp_loc("column", column_grps = "foo")),
+        mk_tfrmt(element_row_grp_loc("mixed", column_grps = "foo")),
         "Not found in `group`: foo",
         class = "_tfrmt_invalid_row_grp_loc_grps"
     )
     expect_error(
         mk_tfrmt(
-            element_row_grp_loc(
-                "column",
-                column_grps = "grp1",
-                indented_grps = "grp2"
-            )
+            element_row_grp_loc("mixed", column_grps = c("grp1", "grp2", "grp3"))
         ),
-        "Missing: grp3",
+        "Use `element_row_grp_loc(location = \"column\")` instead",
+        fixed = TRUE,
         class = "_tfrmt_invalid_row_grp_loc_grps"
     )
     expect_error(
-        mk_tfrmt(element_row_grp_loc("column", column_grps = "grp2")),
+        mk_tfrmt(element_row_grp_loc("mixed", column_grps = "grp2")),
         "must be the leading levels",
         class = "_tfrmt_invalid_row_grp_loc_grps"
     )
     expect_no_error(
         mk_tfrmt(
-            element_row_grp_loc("column", column_grps = c("grp1", "grp2"))
+            element_row_grp_loc("mixed", column_grps = c("grp1", "grp2"))
         )
     )
 
     # col_style_plan may only target groups that keep their own column
     expect_error(
         mk_tfrmt(
-            element_row_grp_loc("column", column_grps = "grp1"),
+            element_row_grp_loc("mixed", column_grps = "grp1"),
             col_style_plan = col_style_plan(
                 col_style_structure(col = "grp2", align = "left")
             )
@@ -345,7 +344,7 @@ test_that("element_row_grp_loc() validates column_grps/indented_grps", {
     )
     expect_no_error(
         mk_tfrmt(
-            element_row_grp_loc("column", column_grps = "grp1"),
+            element_row_grp_loc("mixed", column_grps = "grp1"),
             col_style_plan = col_style_plan(
                 col_style_structure(col = "grp1", align = "left")
             )

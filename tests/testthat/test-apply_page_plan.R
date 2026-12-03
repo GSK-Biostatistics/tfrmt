@@ -1475,7 +1475,7 @@ test_that("Page plan with max_rows edge cases: spanning and too-small max_rows",
     })
 })
 
-test_that("apply_page_plan() max_rows counts indented groups for column location", {
+test_that("apply_page_plan() max_rows counts indented groups for mixed location", {
     # nolint start: commas_linter
     df <- tibble::tribble(
         ~grp1 , ~grp2 , ~lbl  , ~ord , ~trt , ~param , ~value ,
@@ -1497,7 +1497,7 @@ test_that("apply_page_plan() max_rows counts indented groups for column location
             frmt_structure(frmt("x"))
         ),
         row_grp_plan = row_grp_plan(
-            label_loc = element_row_grp_loc("column", column_grps = "grp1")
+            label_loc = element_row_grp_loc("mixed", column_grps = "grp1")
         ),
         page_plan = page_plan(max_rows = 3)
     )

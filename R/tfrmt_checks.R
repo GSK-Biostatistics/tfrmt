@@ -118,11 +118,10 @@ check_group_var_consistency_body_plan <- function(x) {
     }
 }
 
-#' Check `column_grps` / `indented_grps` in the row_grp_plan label location
+#' Check `column_grps` in the "mixed" row_grp_plan label location
 #'
-#' Named variables must be group variables, together they must cover all group
-#' variables (if both are supplied), and column groups must be the leading
-#' levels of `group`.
+#' Named variables must be group variables, they must be the leading levels of
+#' `group`, and at least one group variable must be left to indent.
 #'
 #' @noRd
 #' @param x tfrmt to be checked
@@ -131,22 +130,18 @@ check_row_grp_loc_grps <- function(x) {
     label_loc <- x$row_grp_plan$label_loc
     if (
         rlang::is_empty(x$group) ||
-            is.null(label_loc) ||
-            (is.null(label_loc$column_grps) && is.null(label_loc$indented_grps))
+            !identical(label_loc$location, "mixed")
     ) {
         return(invisible(NULL))
     }
 
     group_as_char <- unname(purrr::map_chr(x$group, rlang::as_label))
 
-    not_grps <- setdiff(
-        c(label_loc$column_grps, label_loc$indented_grps),
-        group_as_char
-    )
+    not_grps <- setdiff(label_loc$column_grps, group_as_char)
     if (length(not_grps) > 0) {
         rlang::abort(
             paste0(
-                "`column_grps`/`indented_grps` in `element_row_grp_loc()` must be `group` variables. ",
+                "`column_grps` in `element_row_grp_loc()` must be `group` variables. ",
                 "Not found in `group`: ",
                 toString(not_grps)
             ),
@@ -154,21 +149,14 @@ check_row_grp_loc_grps <- function(x) {
         )
     }
 
-    if (!is.null(label_loc$column_grps) && !is.null(label_loc$indented_grps)) {
-        missing_grps <- setdiff(
-            group_as_char,
-            c(label_loc$column_grps, label_loc$indented_grps)
+    if (all(group_as_char %in% label_loc$column_grps)) {
+        rlang::abort(
+            paste0(
+                "`column_grps` includes every `group` variable, so none are indented. ",
+                "Use `element_row_grp_loc(location = \"column\")` instead."
+            ),
+            class = "_tfrmt_invalid_row_grp_loc_grps"
         )
-        if (length(missing_grps) > 0) {
-            rlang::abort(
-                paste0(
-                    "When both `column_grps` and `indented_grps` are supplied they must ",
-                    "include every `group` variable. Missing: ",
-                    toString(missing_grps)
-                ),
-                class = "_tfrmt_invalid_row_grp_loc_grps"
-            )
-        }
     }
 
     column_grps <- row_grp_loc_column_grps(label_loc, x$group)
@@ -288,7 +276,7 @@ check_col_style_row_grp_consistency <- function(x) {
         r_grp_plan_col_loc <- x$row_grp_plan$label_loc$location
 
         # group variables that keep their own column in the output
-        if (identical(r_grp_plan_col_loc, "column")) {
+        if (is_column_row_grp_loc(r_grp_plan_col_loc)) {
             grp_has_col <- group_as_char %in%
                 row_grp_loc_column_grps(x$row_grp_plan$label_loc, x$group)
         } else {
