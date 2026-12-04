@@ -42,7 +42,8 @@
   “95 % CI” spanner under each treatment) without columns being
   reordered or parent spanners repeated. Footnotes on these spanners
   follow `column_val`, so they can target a single one
-  ([\#637](https://github.com/GSK-Biostatistics/tfrmt/issues/637)).
+  ([\#637](https://github.com/GSK-Biostatistics/tfrmt/issues/637),
+  [@LiamHobby](https://github.com/LiamHobby)).
 
 ## tfrmt 0.4.0
 
