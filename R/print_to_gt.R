@@ -472,75 +472,40 @@ cleaned_data_to_gt.default <- function(.data, tfrmt, .unicode_ws) {
 #' markdown formatting of all column labels
 #'
 #' @param gt_table gt object
-#' @param tfrmt tfrmt object
+#' @param .data data used to make `gt_table`, with spanning levels in the
+#'   column names separated by `.tlang_delim`
 #'
 #' @return gt object
 #' @noRd
 format_gt_column_labels <- function(gt_table, .data) {
-    spanning <- names(.data) %>%
-        purrr::keep(stringr::str_detect, .tlang_delim)
-    if (length(spanning) > 0) {
-        work_df <- names(.data) %>%
-            purrr::keep(stringr::str_detect, .tlang_delim) %>%
-            stringr::str_split(.tlang_delim, simplify = TRUE) %>%
-            tibble::as_tibble(.name_repair = ~ paste0("V", seq_along(.))) %>%
-            dplyr::mutate(
-                cols = spanning
-            ) %>%
-            tidyr::pivot_longer(-"cols")
+    col_names <- names(.data)
 
-        lowest_lvl <- work_df %>% dplyr::filter(.data$name == max(.data$name))
-
-        spans_to_apply <- work_df %>%
-            dplyr::filter(.data$name != max(.data$name)) %>%
-            dplyr::arrange(
-                dplyr::desc(.data$name)
-            ) %>%
-            dplyr::group_by(.data$value) %>%
-            tidyr::nest(set = "cols") %>%
-            dplyr::mutate(
-                set = purrr::map(.data$set, dplyr::pull, .data$cols)
-            ) %>%
-            dplyr::filter(
-                .data$value != "NA"
+    spanners <- spanner_runs(col_names)
+    for (i in seq_len(nrow(spanners))) {
+        # convert column spanning labels to markdown format
+        gt_table <- gt_table %>%
+            gt::tab_spanner(
+                gt::md(spanners$label[i]),
+                columns = tidyselect::all_of(spanners$set[[i]]),
+                id = spanners$id[i],
+                # runs are already contiguous; never let gt move columns
+                gather = FALSE
             )
-
-        for (i in seq_len(nrow(spans_to_apply))) {
-            # convert column spanning labels to markdown format
-            gt_table <- gt_table %>%
-                gt::tab_spanner(
-                    gt::md(spans_to_apply$value[i]),
-                    columns = tidyselect::all_of(
-                        spans_to_apply$set[[i]]
-                    )
-                )
-        }
-
-        # ensure all columns are represented
-        lowest_lvl <- names(.data) %>%
-            tibble::tibble(cols = .) %>%
-            dplyr::left_join(
-                lowest_lvl,
-                by = "cols"
-            ) %>%
-            dplyr::mutate(
-                value = dplyr::coalesce(
-                    .data$value,
-                    .data$cols
-                )
-            )
-
-        renm_vals <- dplyr::pull(lowest_lvl, .data$value)
-        names(renm_vals) <- dplyr::pull(lowest_lvl, .data$cols)
-    } else {
-        renm_vals <- names(.data)
-        names(renm_vals) <- renm_vals
     }
+
+    # lowest level label: the part after the last delimiter (the whole name if
+    # the column has no spanners). Not a "^.*" regex: labels can contain "\n"
+    # (e.g. big Ns) and "." does not match it
+    col_labels <- purrr::map_chr(
+        stringr::str_split(col_names, .tlang_delim),
+        dplyr::last
+    )
+    names(col_labels) <- col_names
 
     # convert lowest level column labels to markdown format
     gt_table %>%
         gt::cols_label(
-            .list = lapply(renm_vals, gt::md)
+            .list = lapply(col_labels, gt::md)
         )
 }
 
@@ -615,4 +580,64 @@ md_wrap <- function(x) {
         return(x)
     }
     gt::md(x)
+}
+
+#' Find the spanners to apply to the column labels
+#'
+#' A spanner covers a run of adjacent columns that share the same label at
+#' that level and at every level above it, so the same label can appear as
+#' several spanners (e.g. a "95 % CI" spanner under each treatment).
+#'
+#' @param col_names column names of the data, with spanning levels separated by
+#'   `.tlang_delim`
+#'
+#' @return tibble with one row per spanner, deepest level first: `level`
+#'   (1 = top), `label`, `set` (columns covered) and `id` (unique gt id)
+#' @noRd
+spanner_runs <- function(col_names) {
+    is_spanning <- stringr::str_detect(col_names, .tlang_delim)
+    if (!any(is_spanning)) {
+        return(tibble::tibble(
+            level = integer(),
+            label = character(),
+            set = list(),
+            id = character()
+        ))
+    }
+    lbls <- stringr::str_split(col_names, .tlang_delim, simplify = TRUE)
+    # columns without spanners have no label at any level, so they split runs
+    lbls[!is_spanning, ] <- NA
+
+    # deepest level first: gt puts each new spanner one level above any
+    # spanner already covering its columns
+    runs <- purrr::map(rev(seq_len(ncol(lbls) - 1)), function(lvl) {
+        # one spanner per run of adjacent columns with the same labels at this
+        # level and every level above it
+        run <- dplyr::consecutive_id(
+            as.data.frame(lbls[, seq_len(lvl), drop = FALSE])
+        )
+        tibble::tibble(
+            level = lvl,
+            label = lbls[, lvl],
+            col = col_names,
+            run = run
+        ) %>%
+            dplyr::filter(!is.na(.data$label), .data$label != "NA") %>%
+            dplyr::summarise(
+                set = list(.data$col),
+                .by = c("level", "run", "label")
+            ) %>%
+            dplyr::select(-"run")
+    }) %>%
+        dplyr::bind_rows()
+
+    # gt needs ids that are unique across spanners and columns. The first
+    # spanner added with a label (deepest level, then leftmost) keeps the label
+    # as its id, so `gt::cells_column_spanners("<label>")` keeps working on
+    # print_to_gt() output; the others get `.spanner_id_sep` and a number
+    runs$id <- utils::tail(
+        make.unique(c(col_names, runs$label), sep = .spanner_id_sep),
+        nrow(runs)
+    )
+    runs
 }
