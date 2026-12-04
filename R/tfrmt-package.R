@@ -27,3 +27,5 @@ utils::globalVariables(
 # shared variables
 .tlang_delim <- "___tlang_delim___"
 .tlang_struct_col_prefix <- "__tlang_span_structure_column__"
+# separates a repeated spanner label from its number in the gt spanner id
+.spanner_id_sep <- "___tfrmt_spanner___"
