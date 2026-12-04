@@ -132,7 +132,7 @@ page_plan object
 #> 
 #> $transform
 #> ~stringr::str_replace(.x, "grp", "Group")
-#> <environment: 0x5772c820a838>
+#> <environment: 0x64a2bf838b78>
 #> 
 #> attr(,"class")
 #> [1] "page_plan" "plan"     
@@ -169,7 +169,7 @@ page_plan object
 #> {
 #>     stringr::str_replace(x, "grp", "Group")
 #> }
-#> <environment: 0x5772c820a838>
+#> <environment: 0x64a2bf838b78>
 #> 
 #> attr(,"class")
 #> [1] "page_plan" "plan"     
