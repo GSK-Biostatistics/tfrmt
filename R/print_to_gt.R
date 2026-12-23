@@ -571,8 +571,8 @@ convert_ws_unicode <- function(gt_table) {
             fn = function(x) {
                 # leading and trailing whitespace is nonbreaking unicode whitespace to preserve alignment
                 x_trimmed <- stringr::str_trim(x)
-                space_left <- stringr::str_match(x, "^\\s*") %>% nchar()
-                space_right <- stringr::str_match(x, "\\s*$") %>% nchar()
+                space_left <- stringr::str_match(x, "^\\s*") |> nchar()
+                space_right <- stringr::str_match(x, "\\s*$") |> nchar()
                 space_right[!nzchar(x_trimmed)] <- 0
 
                 stringr::str_c(
@@ -582,30 +582,33 @@ convert_ws_unicode <- function(gt_table) {
                     stringr::str_replace_all(
                         x_trimmed,
                         pattern = "\\s{2,}",
-                        break_duplicate_whitespace
+                        function(ws) {
+                            for (i in seq_along(ws)) {
+                                n_spaces <- nchar(ws[i])
+                                if (n_spaces > 1 && !is.na(ws[i])) {
+                                    # want to swap every even indice for a unicode character
+                                    even_chars <- seq(
+                                        from = 2,
+                                        to = n_spaces,
+                                        by = 2
+                                    )
+                                    for (j in even_chars) {
+                                        stringr::str_sub(
+                                            ws[i],
+                                            j,
+                                            j
+                                        ) <- "\u00A0"
+                                    }
+                                }
+                            }
+
+                            ws
+                        }
                     ),
                     stringr::str_dup("\U00A0", space_right)
                 )
             }
         )
-}
-
-# split duplicate space characters with unicode whitespace ones
-#' @param x whitespace vector of strings of length >1
-#' @noRd
-break_duplicate_whitespace <- function(x) {
-    for (i in seq_along(x)) {
-        n_spaces <- nchar(x[i])
-        if (n_spaces > 1 && !is.na(x[i])) {
-            #want to swap every even indice for a unicode character
-            even_chars <- seq(from = 2, to = n_spaces, by = 2)
-            for (j in even_chars) {
-                stringr::str_sub(x[i], j, j) <- "\u00A0"
-            }
-        }
-    }
-
-    x
 }
 
 # Wrap a string in gt::md() for markdown rendering, passing through NULL and
