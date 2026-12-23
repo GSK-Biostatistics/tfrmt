@@ -3,10 +3,16 @@
 #' @param gt gt object  to potentially add a footnote to
 #' @param tfrmt tfrmt object
 #' @param footnote_loc list containing footnote location
+#' @param call environment of the calling function, used to surface warnings
 #'
 #' @return gt object
 #' @noRd
-apply_footnote_plan <- function(gt, tfrmt, footnote_loc) {
+apply_footnote_plan <- function(
+    gt,
+    tfrmt,
+    footnote_loc,
+    call = rlang::caller_env()
+) {
     if (is.null(tfrmt$footnote_plan)) {
         gt
     } else {
@@ -14,7 +20,7 @@ apply_footnote_plan <- function(gt, tfrmt, footnote_loc) {
             gt <- gt %>%
                 apply_general_footnote(footnote_loc[[i]]) %>%
                 apply_cells_column_labels(footnote_loc[[i]]) %>%
-                apply_cells_column_spanners(footnote_loc[[i]]) %>%
+                apply_cells_column_spanners(footnote_loc[[i]], call = call) %>%
                 apply_cells_stub(tfrmt, footnote_loc[[i]]) %>%
                 apply_cells_row_groups(tfrmt, footnote_loc[[i]]) %>%
                 apply_cells_body(footnote_loc[[i]])
@@ -75,10 +81,11 @@ apply_cells_column_labels <- function(gt, loc) {
 #'
 #' @param gt gt object to potentially add a footnote to
 #' @param loc list containing location of footnote and footnote text
+#' @param call environment of the calling function, used to surface warnings
 #'
 #' @return gt object
 #' @noRd
-apply_cells_column_spanners <- function(gt, loc) {
+apply_cells_column_spanners <- function(gt, loc, call = rlang::caller_env()) {
     # check row is empty - therefore a column footnote
     if (!is.null(loc) && is.null(loc$row) && loc$spanning) {
         # rebuild the spanners (and their ids) from the column names, as
@@ -91,11 +98,10 @@ apply_cells_column_spanners <- function(gt, loc) {
             spanners$label %in% loc$col &
             purrr::map_lgl(spanners$set, ~ any(.x %in% loc$span_cols))
         if (!any(is_target)) {
-            warning(paste0(
-                "No spanning column label found for the footnote \"",
-                loc$note,
-                "\", so it was not added"
-            ))
+            cli::cli_warn(
+                "No spanning column label found for the footnote \"{loc$note}\", so it was not added.",
+                call = call
+            )
             return(gt)
         }
         gt <- gt %>%

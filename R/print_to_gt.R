@@ -505,7 +505,7 @@ format_gt_column_labels <- function(gt_table, .data) {
     # convert lowest level column labels to markdown format
     gt_table %>%
         gt::cols_label(
-            .list = lapply(col_labels, gt::md)
+            .list = purrr::map(col_labels, gt::md)
         )
 }
 
