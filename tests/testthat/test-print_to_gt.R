@@ -52,6 +52,26 @@ test_that("convert_ws_unicode works as expected", {
     )
 })
 
+test_that("convert_ws_unicode transform works without tfrmt namespace", {
+    gt_with_ws <- data.frame(
+        group = "    trailing.   and.   leading.  ws.   ",
+        value = " ( x  x)",
+        stringsAsFactors = FALSE
+    ) |>
+        gt::gt()
+
+    gt_with_unicode <- convert_ws_unicode(gt_with_ws)
+    whitespace_function <- gt_with_unicode$`_transforms`[[1]]$fn
+    environment(whitespace_function) <- new.env(parent = baseenv())
+    gt_with_unicode$`_transforms`[[1]]$fn <- whitespace_function
+
+    expect_identical(
+        whitespace_function("  a   b  "),
+        "\u00A0\u00A0a \u00A0 b\u00A0\u00A0"
+    )
+    expect_no_error(gt::as_raw_html(gt_with_unicode))
+})
+
 test_that("print_to_gt() works", {
     # nolint start: commas_linter
     test_data <- tibble::tribble(
