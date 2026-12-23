@@ -140,32 +140,36 @@ get_col_loc <- function(footnote_structure, .data, col_plan_vars, columns) {
 
             out <- list(col = NULL, spanning = FALSE)
         } else {
-            # if not a column return the spanning column name
-            span_lvl <- col_str %in%
-                col_val_nm %>%
-                which() %>%
-                max() %>%
-                col_str[.]
-
-            if (dplyr::last(col_str) == span_lvl) {
-                col_loc <- unite_df_to_data_names(
-                    col_loc_df,
-                    preselected_cols = NULL,
-                    column_names = col_str
+            # full names of the columns that match column_val
+            matched_cols <- unite_df_to_data_names(
+                col_loc_df,
+                preselected_cols = NULL,
+                column_names = col_str
+            )
+            if (!is.null(names(matched_cols))) {
+                matched_cols <- dplyr::if_else(
+                    nzchar(names(matched_cols)),
+                    names(matched_cols),
+                    unname(matched_cols)
                 )
-                if (!is.null(names(col_loc))) {
-                    col_loc <- dplyr::if_else(
-                        nzchar(names(col_loc)),
-                        names(col_loc),
-                        unname(col_loc)
-                    )
-                }
-                out <- list(col = col_loc, spanning = FALSE)
+            }
+
+            # deepest column variable named in column_val
+            span_level <- max(which(col_str %in% col_val_nm))
+
+            if (span_level == length(col_str)) {
+                out <- list(col = matched_cols, spanning = FALSE)
             } else {
-                col_loc <- col_loc_df %>%
-                    dplyr::pull(paste0("__tfrmt_new_name__", span_lvl)) %>%
-                    unique()
-                out <- list(col = col_loc, spanning = TRUE)
+                # a spanning label: return it, its level, and the columns
+                # under it, so only the matching spanners get the footnote
+                out <- list(
+                    col = unique(
+                        col_loc_df[[paste0("__tfrmt_new_name__", col_str[span_level])]]
+                    ),
+                    spanning = TRUE,
+                    span_cols = matched_cols,
+                    span_level = span_level
+                )
             }
         }
     } else {

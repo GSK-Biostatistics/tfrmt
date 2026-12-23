@@ -161,6 +161,12 @@ test_that("applying footnote meta column val", {
         list(list(
             "col" = "Treatment column",
             "spanning" = TRUE,
+            "span_cols" = paste(
+                "Treatment column",
+                c("Placebo", "Treatment"),
+                sep = .tlang_delim
+            ),
+            "span_level" = 1L,
             "note" = "Test footnote 3"
         ))
     )

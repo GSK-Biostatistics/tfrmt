@@ -971,3 +971,230 @@ test_that("cleaned_data_to_gt() with row_grp_plan and location = 'column'", {
             )
     )
 })
+
+test_that("spanner_runs() makes one spanner per run of columns under the same parents", {
+    d <- .tlang_delim
+    col_names <- c(
+        "lbl",
+        paste("Group 1", "NA", "N", sep = d),
+        paste("Group 1", "95 % CI", "LL", sep = d),
+        paste("Group 1", "95 % CI", "UL", sep = d),
+        paste("Group 2", "NA", "N", sep = d),
+        paste("Group 2", "95 % CI", "LL", sep = d),
+        paste("Group 2", "95 % CI", "UL", sep = d)
+    )
+
+    runs <- spanner_runs(col_names)
+
+    # deepest level first; "NA" labels get no spanner
+    expect_identical(runs$level, c(2L, 2L, 1L, 1L))
+    expect_identical(runs$label, c("95 % CI", "95 % CI", "Group 1", "Group 2"))
+    expect_identical(
+        runs$set,
+        list(col_names[3:4], col_names[6:7], col_names[2:4], col_names[5:7])
+    )
+    # first spanner with a label keeps the label as its id
+    expect_identical(runs$id[c(1, 3, 4)], c("95 % CI", "Group 1", "Group 2"))
+    expect_identical(runs$id[2], paste0("95 % CI", .spanner_id_sep, "1"))
+
+    # a non-spanning column between columns with the same spanner splits it
+    split_names <- c(
+        paste("Group 1", "N", sep = d),
+        "lbl",
+        paste("Group 1", "n", sep = d)
+    )
+    split_runs <- spanner_runs(split_names)
+    expect_identical(split_runs$label, c("Group 1", "Group 1"))
+    expect_identical(split_runs$set, list(split_names[1], split_names[3]))
+
+    # the same label under an "NA" parent and a real parent
+    na_parent_names <- c(
+        paste("NA", "95 % CI", "LL", sep = d),
+        paste("NA", "95 % CI", "UL", sep = d),
+        paste("Group 1", "95 % CI", "LL", sep = d)
+    )
+    na_parent_runs <- spanner_runs(na_parent_names)
+    expect_identical(na_parent_runs$label, c("95 % CI", "95 % CI", "Group 1"))
+    expect_identical(
+        na_parent_runs$set,
+        list(na_parent_names[1:2], na_parent_names[3], na_parent_names[3])
+    )
+
+    # no spanning columns
+    expect_identical(nrow(spanner_runs(c("lbl", "N", "n"))), 0L)
+})
+
+test_that("print_to_gt() keeps column order with repeated spanner labels", {
+    # nolint start: commas_linter
+    sample_df <- tidyr::crossing(
+        lbl = c("Test 1", "Test 2"),
+        tibble::tribble(
+            ~grp      , ~ci       , ~stat      , ~param ,
+            "Group 1" , "95 % CI" , "LL"       , "ll"   ,
+            "Group 1" , "95 % CI" , "UL"       , "ul"   ,
+            "Group 1" , NA        , "Estimate" , "est"  ,
+            "Group 2" , "95 % CI" , "LL"       , "ll"   ,
+            "Group 2" , "95 % CI" , "UL"       , "ul"   ,
+            "Group 2" , NA        , "Estimate" , "est"
+        )
+    ) %>%
+        dplyr::mutate(value = seq_len(dplyr::n()))
+    # nolint end
+
+    # CI columns first in each group: when the CI spanners were merged, this
+    # both reordered the columns and drew each group spanner twice
+    sample_tfrmt <- tfrmt(
+        label = lbl,
+        column = c(grp, ci, stat),
+        param = param,
+        value = value,
+        body_plan = body_plan(
+            frmt_structure(
+                group_val = ".default",
+                label_val = ".default",
+                frmt("xx")
+            )
+        ),
+        col_plan = col_plan(
+            lbl,
+            span_structure(grp = "Group 1", ci = "95 % CI", stat = c(LL, UL)),
+            span_structure(grp = "Group 1", stat = Estimate),
+            span_structure(grp = "Group 2", ci = "95 % CI", stat = c(LL, UL)),
+            span_structure(grp = "Group 2", stat = Estimate)
+        )
+    )
+
+    gt_out <- print_to_gt(sample_tfrmt, sample_df)
+
+    d <- .tlang_delim
+    vars <- setdiff(gt_out[["_boxhead"]]$var, "..tfrmt_row_grp_lbl")
+    expect_identical(
+        vars,
+        c(
+            "lbl",
+            paste("Group 1", "95 % CI", "LL", sep = d),
+            paste("Group 1", "95 % CI", "UL", sep = d),
+            paste("Group 1", "NA", "Estimate", sep = d),
+            paste("Group 2", "95 % CI", "LL", sep = d),
+            paste("Group 2", "95 % CI", "UL", sep = d),
+            paste("Group 2", "NA", "Estimate", sep = d)
+        )
+    )
+
+    spanners <- gt_out[["_spanners"]]
+    spanner_labels <- purrr::map_chr(spanners$spanner_label, as.character)
+    expect_identical(
+        spanner_labels,
+        c("95 % CI", "95 % CI", "Group 1", "Group 2")
+    )
+    expect_identical(spanners$spanner_level, c(1L, 1L, 2L, 2L))
+    # every spanner covers adjacent columns, so no parent is drawn twice
+    expect_true(all(purrr::map_lgl(
+        spanners$vars,
+        ~ all(diff(match(.x, vars)) == 1)
+    )))
+})
+
+test_that("print_to_gt() handles spanner labels matching a column or containing newlines", {
+    sample_df <- tibble::tribble(
+        ~lbl, ~grp, ~stat, ~param, ~value,
+        "x", "lbl", "n", "n", 1,
+        "x", "lbl", "pct", "pct", 2,
+        "x", "Placebo\n(N=86)", "n", "n", 3
+    )
+    sample_tfrmt <- tfrmt(
+        label = lbl,
+        column = c(grp, stat),
+        param = param,
+        value = value,
+        body_plan = body_plan(frmt_structure(frmt("xx")))
+    )
+
+    gt_out <- print_to_gt(sample_tfrmt, sample_df)
+
+    # a spanner labelled like the "lbl" column needs its own id
+    expect_identical(
+        gt_out[["_spanners"]]$spanner_id,
+        c(paste0("lbl", .spanner_id_sep, "1"), "Placebo\n(N=86)")
+    )
+    # lowest level labels drop the spanning labels, even with a "\n" in them
+    col_labels <- purrr::map_chr(gt_out[["_boxhead"]]$column_label, as.character)
+    expect_identical(col_labels[1:4], c("lbl", "n", "pct", "n"))
+})
+
+test_that("print_to_gt() keeps repeated mid-level spanners under their parents (#637)", {
+    # nolint start: commas_linter
+    sample_df <- tibble::tribble(
+        ~row_label , ~trt      , ~sex_trt         , ~stat , ~param , ~value ,
+        "Subjects" , "Active"  , "Active_Female"  , "n"   , "val"  ,     40 ,
+        "Subjects" , "Active"  , "Active_Female"  , "pct" , "val"  ,   47.1 ,
+        "Subjects" , "Active"  , "Active_Male"    , "n"   , "val"  ,     45 ,
+        "Subjects" , "Active"  , "Active_Male"    , "pct" , "val"  ,   52.9 ,
+        "Subjects" , "Placebo" , "Placebo_Female" , "n"   , "val"  ,     38 ,
+        "Subjects" , "Placebo" , "Placebo_Female" , "pct" , "val"  ,   50.7 ,
+        "Subjects" , "Placebo" , "Placebo_Male"   , "n"   , "val"  ,     37 ,
+        "Subjects" , "Placebo" , "Placebo_Male"   , "pct" , "val"  ,   49.3
+    )
+    # nolint end
+
+    sample_tfrmt <- tfrmt(
+        label = "row_label",
+        column = c(trt, sex_trt, stat),
+        param = "param",
+        value = "value",
+        body_plan = body_plan(
+            frmt_structure(
+                group_val = ".default",
+                label_val = ".default",
+                val = frmt("xx.x")
+            )
+        ),
+        col_plan = col_plan(
+            span_structure(
+                trt = "Active",
+                sex_trt = c("Female" = "Active_Female", "Male" = "Active_Male"),
+                stat = c(n, pct)
+            ),
+            span_structure(
+                trt = "Placebo",
+                sex_trt = c("Female" = "Placebo_Female", "Male" = "Placebo_Male"),
+                stat = c(n, pct)
+            )
+        )
+    )
+
+    gt_out <- print_to_gt(sample_tfrmt, sample_df)
+
+    # treatment first, then sex, as in the col_plan
+    d <- .tlang_delim
+    expected_cols <- paste(
+        rep(c("Active", "Placebo"), each = 4),
+        rep(rep(c("Female", "Male"), each = 2), times = 2),
+        rep(c("n", "pct"), times = 4),
+        sep = d
+    )
+    vars <- setdiff(
+        gt_out[["_boxhead"]]$var,
+        c("row_label", "..tfrmt_row_grp_lbl")
+    )
+    expect_identical(vars, expected_cols)
+
+    # a Female and a Male spanner under each treatment, each treatment once
+    spanners <- gt_out[["_spanners"]]
+    expect_identical(
+        purrr::map_chr(spanners$spanner_label, as.character),
+        c("Female", "Male", "Female", "Male", "Active", "Placebo")
+    )
+    expect_identical(spanners$spanner_level, c(1L, 1L, 1L, 1L, 2L, 2L))
+    expect_identical(
+        spanners$vars,
+        list(
+            expected_cols[1:2],
+            expected_cols[3:4],
+            expected_cols[5:6],
+            expected_cols[7:8],
+            expected_cols[1:4],
+            expected_cols[5:8]
+        )
+    )
+})
